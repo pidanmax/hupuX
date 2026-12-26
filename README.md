@@ -12,9 +12,9 @@ Android · Windows · macOS · iOS（未签名）—— 一套 Flutter 代码，
 ![Windows](https://img.shields.io/badge/Windows-10%2F11-blue)
 ![macOS](https://img.shields.io/badge/macOS-Rosetta%20%2F%20arm64%E6%9C%AC%E5%9C%B0%E6%9E%84%E5%BB%BA-black)
 ![iOS](https://img.shields.io/badge/iOS-未签名-lightgrey)
-![Version](https://img.shields.io/badge/version-1.0.65-red)
+![Version](https://img.shields.io/badge/version-1.0.66-red)
 
-**[⬇ 下载最新版 v1.0.65（Android / Windows / Mac / iOS）](https://github.com/pidanmax/HupuHub/releases/latest)**
+**[⬇ 下载最新版 v1.0.66（Android / Windows / Mac / iOS）](https://github.com/pidanmax/HupuHub/releases/latest)**
 
 </div>
 
@@ -90,9 +90,9 @@ HupuHub 是虎扑的第三方客户端，用 Flutter 一套代码覆盖安卓、
 
 ## 下载安装
 
-前往 [Releases](https://github.com/pidanmax/HupuHub/releases/latest) 下载最新发行版 **v1.0.65**（四端齐发，与源码版本一致）：
+前往 [Releases](https://github.com/pidanmax/HupuHub/releases/latest) 下载最新发行版 **v1.0.66**（四端齐发，与源码版本一致）：
 
-- **Android**：下载 `.apk` 直接安装（arm64，约 17MB）。固定签名，后续版本直接覆盖升级，登录与收藏不丢
+- **Android**：下载 `.apk` 直接安装（arm64，约 17MB）。v1.0.66 起更换签名密钥，从旧版升级须先卸载旧版再安装（登录与收藏会清），之后版本直接覆盖升级
 - **Windows**：下载 Windows 压缩包，解压后运行 `hupuhub.exe`；如提示缺少运行库，安装微软 [VC++ 2015–2022 x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)
 - **macOS**：下载 Mac 压缩包，解压后拖入「应用程序」。发行版为 x86_64 包，Apple Silicon 经 Rosetta 运行；ad-hoc 签名，首次打开如被拦截：右键 App → 打开。想要原生 arm64 可按下方步骤本地构建
 - **iOS（未签名）**：下载未签名 `.ipa`，用 AltStore / SideStore / 爱思助手等工具自签安装；免费账号签名 7 天有效，需定期续签
@@ -112,7 +112,7 @@ flutter build macos --release                                 # macOS
 flutter build ios --release --no-codesign                     # iOS 未签名
 ```
 
-默认分支 `main` 与开发分支 `macos-swift` 源码版本一致（均为 v1.0.65）；GitHub Actions 云构建 workflow 位于开发分支 `macos-swift`，发行版安装包即由云构建产出。
+默认分支 `main` 与开发分支 `macos-swift` 源码版本一致（均为 v1.0.66）；GitHub Actions 云构建 workflow 位于开发分支 `macos-swift`，发行版安装包即由云构建产出。
 
 ## 免责声明
 
