@@ -88,7 +88,7 @@ HupuHub 是虎扑的第三方客户端，用 Flutter 一套代码覆盖安卓、
 
 ## 下载安装
 
-前往 [Releases](https://github.com/pidanmax/HupuHub/releases) 下载最新版（当前 v1.0.65）：
+前往 [Releases](https://github.com/pidanmax/HupuHub/releases) 下载最新发行版（当前 v1.0.59，源码已同步 v1.0.65）：
 
 - **Android**：下载 `.apk` 直接安装（arm64，约 17MB）。固定签名，后续版本直接覆盖升级，登录与收藏不丢
 - **Windows**：下载 Windows 压缩包，解压后运行 `hupuhub.exe`；如提示缺少运行库，安装微软 [VC++ 2015–2022 x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)
