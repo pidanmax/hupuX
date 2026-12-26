@@ -1683,13 +1683,8 @@ class _RootPageState extends State<RootPage> {
                                                 decoration: BoxDecoration(
                                                   borderRadius:
                                                       BorderRadius.circular(11),
-                                                  gradient: _index == n
-                                                      ? const LinearGradient(
-                                                          colors: [
-                                                              Color(0xFFFF3B47),
-                                                              Color(kRed),
-                                                            ])
-                                                      : LinearGradient(
+                                                  // 图标无红色大方块底，选中只靠胶囊高亮+红图标
+                                                  gradient: LinearGradient(
                                                           colors: dark
                                                               ? const [
                                                                   Color(
@@ -1704,9 +1699,7 @@ class _RootPageState extends State<RootPage> {
                                                                       0xFFE8EAEE),
                                                                 ]),
                                                   border: Border.all(
-                                                    color: _index == n
-                                                        ? const Color(kRed)
-                                                        : (dark
+                                                    color: (dark
                                                             ? Colors.white
                                                                 .withValues(
                                                                     alpha: 0.10)
@@ -1717,11 +1710,7 @@ class _RootPageState extends State<RootPage> {
                                                   ),
                                                   boxShadow: [
                                                     BoxShadow(
-                                                      color: _index == n
-                                                          ? const Color(kRed)
-                                                              .withValues(
-                                                                  alpha: 0.28)
-                                                          : Colors.black
+                                                      color: Colors.black
                                                               .withValues(
                                                                   alpha: 0.06),
                                                       blurRadius: 6,
@@ -1736,7 +1725,7 @@ class _RootPageState extends State<RootPage> {
                                                       : _icons[n],
                                                   size: 21,
                                                   color: _index == n
-                                                      ? Colors.white
+                                                      ? const Color(kRed)
                                                       : (dark
                                                           ? const Color(
                                                               0xFFC9CDD4)
