@@ -1,0 +1,30 @@
+name: Release v1.0.59 Assets
+on:
+  push:
+    branches: [macos-swift]
+    paths: ['.github/workflows/release59.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  pkg:
+    runs-on: macos-13
+    steps:
+      - name: Download, rename and upload four assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p a w m i out
+          gh run download 51936346794 --repo ${{ github.repository }} -n HupuHub-Android -D a
+          gh run download 51936346794 --repo ${{ github.repository }} -n HupuHub-Windows-Flutter -D w
+          gh run download 51937867120 --repo ${{ github.repository }} -n HupuHub-Flutter-Mac-Private -D m
+          gh run download 51937918238 --repo ${{ github.repository }} -n HupuHub-iOS-Unsigned -D i
+          find a w m i -type f -ls
+          cp "$(find a -name '*.apk' | head -1)" out/HupuHub-Android-v1.0.59.apk
+          (cd w && zip -qr ../out/HupuHub-Windows-v1.0.59.zip .)
+          cp "$(find m -name '*.zip' | head -1)" out/HupuHub-Mac-v1.0.59.zip
+          cp "$(find i -name '*.ipa' | head -1)" out/HupuHub-iOS-v1.0.59-unsigned.ipa
+          ls -lh out
+          gh release upload v1.0.59 out/* --repo ${{ github.repository }} --clobber
+          gh release view v1.0.59 --repo ${{ github.repository }}

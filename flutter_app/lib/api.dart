@@ -109,6 +109,12 @@ class MatchItem {
       competition.toUpperCase().contains('NBA') ||
       competition.toUpperCase().contains('CBA') ||
       competition.toUpperCase().contains('WNBA');
+  bool get isEsports =>
+      businessType == 'esports' ||
+      subBusinessType == 'lol' ||
+      subBusinessType == 'kog' ||
+      scoreBizType.startsWith('lol_') ||
+      scoreBizType.startsWith('kog_');
   bool get isFootball =>
       businessType == 'football' ||
       subBusinessType == 'football' ||
@@ -143,7 +149,7 @@ class Zone {
 /// 证书：杀毒软件 SSL 扫描/代理 MITM 会让握手失败，仅对虎扑及
 /// 相关域名放行坏证书。UA：HttpClient 默认 Dart UA 易被 WAF 拦，
 /// 统一设移动 UA（各接口再按需覆盖）。
-const kAppVersion = '1.0.59';
+const kAppVersion = '1.0.65';
 
 String? _winProxy;
 bool _winProxyLoaded = false;
@@ -894,22 +900,42 @@ class HupuApi {
     return (type, no);
   }
 
+  // 评分榜内存缓存：电竞逐局数据量大，重复进页/直播刷新不重复请求
+  static final _boardCache = <String, (DateTime, Map<String, dynamic>)>{};
+  static final _boardInflight = <String, Future<Map<String, dynamic>>>{};
+
   /// 整场评分榜：上溯比赛级节点，电竞多局聚合
   static Future<Map<String, dynamic>> scoreBoard(
     String bizType,
     String bizNo,
-  ) async {
+  ) {
     if (bizType.isEmpty || bizNo.isEmpty) {
-      return {'title': '', 'raterText': '', 'items': [], 'groups': []};
+      return Future.value(
+          {'title': '', 'raterText': '', 'items': [], 'groups': []});
     }
-    final (mt, mn) = await _resolveMatchNode(bizType, bizNo);
-    return _scoreBoardByNode(mt, mn);
+    final key = '$bizType/$bizNo';
+    final hit = _boardCache[key];
+    if (hit != null &&
+        DateTime.now().difference(hit.$1) < const Duration(seconds: 60)) {
+      return Future.value(hit.$2);
+    }
+    return _boardInflight.putIfAbsent(key, () async {
+      try {
+        final (mt, mn) = await _resolveMatchNode(bizType, bizNo);
+        final board = await _scoreBoardByNode(mt, mn);
+        _boardCache[key] = (DateTime.now(), board);
+        return board;
+      } finally {
+        _boardInflight.remove(key);
+      }
+    });
   }
 
   static Future<Map<String, dynamic>> _scoreBoardByNode(
     String mt,
-    String mn,
-  ) async {
+    String mn, {
+    bool withGroups = true,
+  }) async {
     final body = await _scoreGet(
       '$_scoreApi/getCurAndSubNodeByBizKey?outBizType=$mt&outBizNo=$mn&relation=CHILD&page=1&pageSize=100',
     );
@@ -928,31 +954,52 @@ class HupuApi {
       }
     }
     if (boNodes.isNotEmpty && boNodes.length == list.length) {
+      // 逐局并行请求（原串行逐局+逐局查分组约 11 个请求排队，是进页慢根源）；
+      // 分组与逐局同时请求，子局不再各自查分组
+      final groupsFuture = _scoreGroups(mt, mn);
+      final subs = await Future.wait([
+        for (final (bt, bn, _) in boNodes)
+          _scoreBoardByNode(bt, bn, withGroups: false)
+              .catchError((_) => <String, dynamic>{}),
+      ]);
       final merged = <Map<String, String>>[];
-      for (final (bt, bn, boName) in boNodes) {
-        try {
-          final sub = await _scoreBoardByNode(bt, bn);
-          for (final it in l(sub['items'])) {
-            final item = Map<String, String>.from(
-              m(it).map((k, v) => MapEntry(k, s(v))),
-            );
-            if (boName.isNotEmpty) {
-              item['stats'] = [
-                boName,
-                item['stats'] ?? '',
-              ].where((x) => x.isNotEmpty).join(' · ');
-            }
-            merged.add(item);
+      for (var n = 0; n < boNodes.length; n++) {
+        final boName = boNodes[n].$3;
+        for (final it in l(subs[n]['items'])) {
+          final item = Map<String, String>.from(
+            m(it).map((k, v) => MapEntry(k, s(v))),
+          );
+          if (boName.isNotEmpty) {
+            item['stats'] = [
+              boName,
+              item['stats'] ?? '',
+            ].where((x) => x.isNotEmpty).join(' · ');
           }
-        } catch (_) {}
+          merged.add(item);
+        }
       }
       if (merged.isNotEmpty) {
         merged.sort((a, b) => i(b['scoreCount']).compareTo(i(a['scoreCount'])));
+        // 电竞官方评分页：保留逐局结构（局次切换/全场对比/趣评）
+        final bos = <Map<String, dynamic>>[];
+        for (final (bt, bn, boName) in boNodes) {
+          final boItems = merged
+              .where((it) => (it['stats'] ?? '').startsWith(boName))
+              .toList();
+          if (boItems.isNotEmpty) {
+            bos.add({'name': boName, 'items': boItems});
+          }
+        }
+        var groups = await groupsFuture;
+        if (groups.isEmpty && boNodes.isNotEmpty) {
+          groups = await _scoreGroups(boNodes.first.$1, boNodes.first.$2);
+        }
         return {
           'title': s(self['name']),
           'raterText': raters > 0 ? '$raters人参与评分' : '',
           'items': merged,
-          'groups': await _scoreGroups(mt, mn),
+          'groups': groups,
+          'bos': bos,
         };
       }
     }
@@ -993,7 +1040,7 @@ class HupuApi {
         'scoreCount': '$count',
         'commentCount': s(node['commentCount']),
         // 官方数据行用 desc 全量（分/板/助/断/帽/失误/犯规），无 desc 时拼装
-        'stats': desc.contains('分') ? desc : _buildStats(info),
+        'stats': (desc.contains('分') || desc.contains('K/D/A')) ? desc : _buildStats(info),
         'label': label,
         'labelTextDay': labelTextDay,
         'labelTextNight': labelTextNight,
@@ -1007,6 +1054,8 @@ class HupuApi {
         'itemId': _firstOf(info, 'itemId'),
         'teamId': _firstOf(info, 'teamId'),
         'desc': desc,
+        'type': _firstOf(info, 'type'),
+        'bo': _firstOf(info, 'lol_bo'),
       });
     }
     items.sort((a, b) => i(b['scoreCount']).compareTo(i(a['scoreCount'])));
@@ -1014,7 +1063,7 @@ class HupuApi {
       'title': s(self['name']),
       'raterText': raters > 0 ? '$raters人参与评分' : '',
       'items': items,
-      'groups': await _scoreGroups(mt, mn),
+      'groups': withGroups ? await _scoreGroups(mt, mn) : [],
     };
   }
 

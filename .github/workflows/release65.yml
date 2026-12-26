@@ -1,0 +1,74 @@
+name: Release v1.0.65 Assets
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos-swift]
+    paths: ['.github/workflows/release65.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: HupuHub-Android
+          path: a
+          run-id: 51958595421
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: HupuHub-Windows-Flutter
+          path: w
+          run-id: 51958595421
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: HupuHub-Mac
+          path: m
+          run-id: 51962440154
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: HupuHub-iOS-Unsigned
+          path: i
+          run-id: 51961596423
+          github-token: ${{ github.token }}
+      - name: Rename assets and publish Latest release
+        run: |
+          set -e
+          find a w m i -type f -exec ls -lh {} \;
+          mkdir -p out
+          cp $(find a -name '*.apk' | head -1) out/HupuHub-Android-v1.0.65.apk
+          (cd w && zip -r ../out/HupuHub-Windows-v1.0.65.zip .)
+          cp $(find m -name '*.zip' | head -1) out/HupuHub-Mac-v1.0.65.zip
+          cp $(find i -name '*.ipa' | head -1) out/HupuHub-iOS-v1.0.65.ipa
+          ls -lh out
+          cat > notes.md <<'MD'
+          ## 更新内容
+
+          - **篮球标签拉满**：去掉实时胜率标签，篮球比赛标签页拉满整行展示。
+          - **电竞精简统一**：电竞只保留评分、讨论标签，统一为英雄联盟。
+          - **电竞加载提速**：优化电竞页面加载速度。
+          - **侧边栏胶囊优化**：去掉红色方块，调整字距，胶囊导航更干净。
+          - **宽屏上下动画**：宽屏布局增加上下切换动画。
+          - **Mac 标题栏随主题**：Mac 窗口标题栏外观随深色 / 浅色主题同步切换（原生壳文件同步更新）。
+
+          ## 下载说明
+
+          Android apk 直接安装覆盖更新；Windows zip 解压运行 exe，缺 VC++ 自装微软官方运行库；Mac zip 解压后将应用拖入应用程序并右键打开（Mac 包为 x86_64，Apple Silicon 需通过 Rosetta 运行）；iOS 未签名 IPA 需自签侧载。
+
+          源码提交 0661b80，版本 1.0.65+66。Android / Windows 来自构建运行 51958595421，Mac / iOS 同步最新代码构建。
+          MD
+          TITLE='HupuHub v1.0.65 — 篮球/电竞评分精简、宽屏动画与 Mac 标题栏随主题（Android / Windows / Mac / iOS）'
+          if gh release view v1.0.65 >/dev/null 2>&1; then
+            gh release upload v1.0.65 out/* --clobber
+            gh release edit v1.0.65 --title "$TITLE" --notes-file notes.md --latest
+          else
+            gh release create v1.0.65 out/* --title "$TITLE" --notes-file notes.md --target macos-swift --latest
+          fi
+          gh release view v1.0.65
