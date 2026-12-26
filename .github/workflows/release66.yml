@@ -1,0 +1,70 @@
+name: Release v1.0.66 Assets
+on:
+  push:
+    branches: [macos-swift]
+    paths: ['.github/workflows/release66.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p dl/android dl/windows dl/mac dl/ios out
+          gh run download 51973230494 -n HupuHub-Android -D dl/android
+          gh run download 51973230494 -n HupuHub-Windows-Flutter -D dl/windows
+          gh run download 51973821499 -n HupuHub-Flutter-Mac-Private -D dl/mac
+          gh run download 51973514410 -n HupuHub-iOS-Unsigned -D dl/ios
+          find dl -type f | sort
+      - name: Package assets
+        run: |
+          set -e
+          APK=$(find dl/android -name '*.apk' | head -1)
+          cp "$APK" out/HupuHub-Android-v1.0.66.apk
+          (cd dl/windows && zip -qr "$GITHUB_WORKSPACE/out/HupuHub-Windows-v1.0.66.zip" .)
+          MACZIP=$(find dl/mac -name '*.zip' | head -1)
+          cp "$MACZIP" out/HupuHub-Mac-v1.0.66.zip
+          IPA=$(find dl/ios -name '*.ipa' | head -1)
+          cp "$IPA" out/HupuHub-iOS-v1.0.66.ipa
+          ls -lh out
+      - name: Write notes
+        run: |
+          cat > notes.md <<'EOF'
+          # HupuHub v1.0.66 — 安卓签名密钥轮换
+
+          ## ⚠️ 安卓用户必读
+          本版更换了 Android 签名密钥（旧密钥曾存放在公开仓库中，为防冒充已轮换，新密钥加密存放、密码只存 GitHub Secrets）。
+          - 从旧版升级：**须先卸载旧版，再安装本版**，本地登录与收藏会清，需重新登录。
+          - 本版之后：恢复正常覆盖升级，登录与收藏不丢。
+          - Windows / Mac / iOS：不受影响，正常覆盖/替换即可。
+
+          ## 下载
+          - Android：HupuHub-Android-v1.0.66.apk（arm64，约 17MB）
+          - Windows：HupuHub-Windows-v1.0.66.zip（解压运行 hupuhub.exe；缺运行库请装微软 VC++ 2015–2022 x64）
+          - macOS：HupuHub-Mac-v1.0.66.zip（Universal，x86_64 + arm64；ad-hoc 签名，首次右键 App → 打开）
+          - iOS：HupuHub-iOS-v1.0.66.ipa（未签名，需 AltStore / SideStore 等自签）
+
+          ## 说明
+          - 功能与 v1.0.65 一致，本版仅签名轮换与版本号后延。
+          - 第三方非官方客户端，个人学习用途，与虎扑官方无关。
+          EOF
+          cat notes.md
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if gh release view v1.0.66 >/dev/null 2>&1; then
+            gh release upload v1.0.66 out/* --clobber
+            gh release edit v1.0.66 --title "HupuHub v1.0.66 — 安卓签名密钥轮换（Android / Windows / Mac / iOS）" --notes-file notes.md --latest
+          else
+            gh release create v1.0.66 out/* --target macos-swift --title "HupuHub v1.0.66 — 安卓签名密钥轮换（Android / Windows / Mac / iOS）" --notes-file notes.md --latest
+          fi
+          gh release view v1.0.66
