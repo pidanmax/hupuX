@@ -1,4 +1,4 @@
-# trigger mac v1.0.59
+# trigger mac v1.0.66
 name: Flutter Mac Private (temporary)
 on:
   workflow_dispatch:
