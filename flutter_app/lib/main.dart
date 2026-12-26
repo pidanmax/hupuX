@@ -68,6 +68,14 @@ class Store {
 
 final navigatorKey = GlobalKey<NavigatorState>();
 final themeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
+bool? _windowDark;
+
+/// Mac 窗口标题栏随 App 主题：深色变黑、浅色变白（原生侧 setWindowDark）。
+void syncWindowDark(bool dark) {
+  if (_windowDark == dark) return;
+  _windowDark = dark;
+  nativeChannel.invokeMethod('setWindowDark', dark).catchError((_) => null);
+}
 final fontScale = ValueNotifier<double>(1.0);
 final unread = ValueNotifier<int>(0);
 final accountProfile = ValueNotifier<Map<String, String>>({});
@@ -229,7 +237,11 @@ class HupuHubApp extends StatelessWidget {
         themeMode: mode,
         theme: hupuTheme(false),
         darkTheme: hupuTheme(true),
-        builder: (ctx, child) => ValueListenableBuilder<double>(
+        builder: (ctx, child) {
+          syncWindowDark(mode == ThemeMode.dark ||
+              (mode == ThemeMode.system &&
+                  MediaQuery.platformBrightnessOf(ctx) == Brightness.dark));
+          return ValueListenableBuilder<double>(
           valueListenable: fontScale,
           builder: (_, scale, __) => MediaQuery(
             data: MediaQuery.of(ctx)
@@ -242,7 +254,8 @@ class HupuHubApp extends StatelessWidget {
                   wideCenter(child!, maxWidth: mode == 'portrait' ? 760 : 1512),
             ),
           ),
-        ),
+          );
+        },
         navigatorKey: navigatorKey,
         scrollBehavior: const MaterialScrollBehavior().copyWith(
           dragDevices: {
