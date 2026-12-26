@@ -1455,6 +1455,7 @@ class _RootPageState extends State<RootPage> {
   Timer? _unreadTimer;
   Timer? _barTimer;
   final _pageCtrl = PageController();
+  bool? _lastWide;
 
   void _go(int n, {bool record = true}) {
     if (n == _index) return;
@@ -1535,6 +1536,15 @@ class _RootPageState extends State<RootPage> {
     final screenW = MediaQuery.of(context).size.width;
     // 自动：窗口宽度低于 760 自动竖屏（底栏），达到阈值横屏（侧边栏）
     final wide = isWideLayout(context);
+    // 宽屏侧栏上下排列，页面须上下滑动；竖屏底栏左右排列，页面左右
+    // 滑动。横竖切换改变 PageView 轴向后，下一帧把控制器校准回当前
+    // 板块，避免旧轴向像素偏移换算到新轴向造成错位。
+    if (_lastWide != null && _lastWide != wide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pageCtrl.hasClients) _pageCtrl.jumpToPage(_index);
+      });
+    }
+    _lastWide = wide;
     final rail = wide && screenW < 760;
     final sidebarW = rail ? 76.0 : 212.0;
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -1558,6 +1568,7 @@ class _RootPageState extends State<RootPage> {
       },
       child: PageView.builder(
         controller: _pageCtrl,
+        scrollDirection: wide ? Axis.vertical : Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: _pages.length,
         itemBuilder: (_, n) => _KeepAlive(child: _pages[n]),
