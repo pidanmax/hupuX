@@ -26,7 +26,7 @@ jobs:
           rm -rf lib && cp -R /tmp/lib_bak lib
           cp /tmp/pubspec_bak.yaml pubspec.yaml
           cp /tmp/analysis_bak.yaml analysis_options.yaml 2>/dev/null || true
-          cat assets/icon-b64/*.b64 | tr -d '\n' | base64 -D > /tmp/app_icon.png
+          cat assets/icon-b64/app_icon.part*.b64 | tr -d '\n' | base64 -D > /tmp/app_icon.png
           for f in macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do sips -z 1024 1024 /tmp/app_icon.png --out "$f" >/dev/null 2>&1 || true; done
           python3 - <<'PY'
           import pathlib
@@ -92,7 +92,7 @@ jobs:
           rm -rf lib && cp -R /tmp/lib_bak lib
           cp /tmp/pubspec_bak.yaml pubspec.yaml
           cp /tmp/analysis_bak.yaml analysis_options.yaml 2>/dev/null || true
-          cat assets/icon-b64/*.b64 | tr -d '\n' | base64 -D > /tmp/app_icon.png
+          cat assets/icon-b64/app_icon.part*.b64 | tr -d '\n' | base64 -D > /tmp/app_icon.png
           for f in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do sips -z 1024 1024 /tmp/app_icon.png --out "$f" >/dev/null 2>&1 || true; done
           sed -i '' "s/platform :ios, '12.0'/platform :ios, '13.0'/" ios/Podfile || true
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 12.0;/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/g' ios/Runner.xcodeproj/project.pbxproj || true
