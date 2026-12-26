@@ -1,7 +1,7 @@
 name: hupuhub
 description: HupuHub - 简约、精致、无广告的虎扑第三方客户端（Windows / Android）
 publish_to: 'none'
-version: 1.0.61+62
+version: 1.0.62+63
 environment:
   sdk: '>=3.3.0 <4.0.0'
 dependencies:

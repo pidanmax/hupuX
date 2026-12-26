@@ -1750,7 +1750,8 @@ class _RootPageState extends State<RootPage> {
                                               ? null
                                               : Text(_labels[n],
                                                   style: TextStyle(
-                                                    fontSize: 16,
+                                                    fontSize: 14.5,
+                                                    letterSpacing: 4,
                                                     fontWeight: _index == n
                                                         ? FontWeight.w800
                                                         : FontWeight.w600,
@@ -1759,11 +1760,12 @@ class _RootPageState extends State<RootPage> {
                                                         : null,
                                                   )),
                                           selected: _index == n,
+                                          // 胶囊高亮：选中/悬停整行圆角胶囊
                                           selectedTileColor: const Color(kRed)
-                                              .withValues(alpha: 0.20),
+                                              .withValues(alpha: 0.12),
                                           shape: RoundedRectangleBorder(
                                             borderRadius:
-                                                BorderRadius.circular(13),
+                                                BorderRadius.circular(999),
                                           ),
                                           onTap: () => _go(n),
                                         ),
@@ -1781,7 +1783,7 @@ class _RootPageState extends State<RootPage> {
                                               (dark
                                                       ? Colors.white
                                                       : Colors.black)
-                                                  .withValues(alpha: 0.09),
+                                                  .withValues(alpha: 0.14),
                                               Colors.transparent,
                                             ]),
                                           ),
