@@ -68,6 +68,14 @@ class Store {
 
 final navigatorKey = GlobalKey<NavigatorState>();
 final themeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
+bool? _windowDark;
+
+/// Mac 窗口标题栏随 App 主题：深色变黑、浅色变白（原生侧 setWindowDark）。
+void syncWindowDark(bool dark) {
+  if (_windowDark == dark) return;
+  _windowDark = dark;
+  nativeChannel.invokeMethod('setWindowDark', dark).catchError((_) => null);
+}
 final fontScale = ValueNotifier<double>(1.0);
 final unread = ValueNotifier<int>(0);
 final accountProfile = ValueNotifier<Map<String, String>>({});
@@ -94,20 +102,32 @@ Future<void> main() async {
   initWindowMemory();
 }
 
-class HupuHubApp extends StatelessWidget {
-  const HupuHubApp({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: themeMode,
-      builder: (_, mode, __) => MaterialApp(
-        title: 'HupuHub',
-        debugShowCheckedModeBanner: false,
-        themeMode: mode,
-        theme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.light,
-          colorScheme: const ColorScheme.light(
+
+/// 深浅主题共用同一套尺寸（字号/内边距/按钮密度），只换颜色。
+/// 根源：旧版两套 ThemeData 手写两遍，暗黑漏了 segmentedButtonTheme
+/// 与 chip padding，设置页切换深浅时分段按钮/胶囊大小跳动对不齐。
+ThemeData hupuTheme(bool dark) {
+  final fg = dark ? const Color(0xFFF2F2F2) : const Color(0xFF191919);
+  final sub = dark ? const Color(0xFF9A9AA0) : const Color(0xFF8A8F98);
+  final surface = dark ? const Color(0xFF000000) : Colors.white;
+  final fill = dark ? const Color(0xFF17171A) : const Color(0xFFF0F1F3);
+  final line = dark ? const Color(0xFF1E1E22) : const Color(0xFFE9EAED);
+  return ThemeData(
+    useMaterial3: true,
+    brightness: dark ? Brightness.dark : Brightness.light,
+    colorScheme: dark
+        ? const ColorScheme.dark(
+            primary: Color(kRed),
+            onPrimary: Colors.white,
+            surface: Color(0xFF000000),
+            onSurface: Color(0xFFF2F2F2),
+            onSurfaceVariant: Color(0xFF9A9AA0),
+            outline: Color(0xFF26262B),
+            surfaceContainerHighest: Color(0xFF17171A),
+            primaryContainer: Color(0xFF17171A),
+            onPrimaryContainer: Color(0xFF9A9AA0),
+          )
+        : const ColorScheme.light(
             primary: Color(kRed),
             onPrimary: Colors.white,
             surface: Colors.white,
@@ -118,210 +138,124 @@ class HupuHubApp extends StatelessWidget {
             primaryContainer: Color(0xFFF0F1F3),
             onPrimaryContainer: Color(0xFF8A8F98),
           ),
-          scaffoldBackgroundColor: const Color(0xFFF4F5F7),
-          dividerColor: const Color(0xFFE9EAED),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.white,
-            foregroundColor: Color(0xFF191919),
-            surfaceTintColor: Colors.transparent,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            centerTitle: false,
-            titleSpacing: 16,
-            shape: Border(
-              bottom: BorderSide(color: Color(0xFFE9EAED), width: 0.5),
-            ),
-          ),
-          chipTheme: ChipThemeData(
-            backgroundColor: const Color(0xFFF0F1F3),
-            selectedColor: const Color(kRed),
-            side: BorderSide.none,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15),
-            ),
-            labelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF33373D),
-            ),
-            secondaryLabelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-            checkmarkColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          ),
-          listTileTheme: const ListTileThemeData(
-            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            titleTextStyle: TextStyle(
-              fontSize: 15,
-              color: Color(0xFF191919),
-              fontWeight: FontWeight.w500,
-            ),
-            subtitleTextStyle: TextStyle(
-              fontSize: 12,
-              color: Color(0xFF8A8F98),
-            ),
-          ),
-          segmentedButtonTheme: SegmentedButtonThemeData(
-            style: ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              textStyle: WidgetStateProperty.all(
-                const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-              side: WidgetStateProperty.all(
-                const BorderSide(color: Color(0xFFE0E1E5)),
-              ),
-              backgroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? const Color(kRed)
-                    : Colors.white,
-              ),
-              foregroundColor: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.selected)
-                    ? Colors.white
-                    : const Color(0xFF33373D),
-              ),
-            ),
-          ),
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: const Color(0xFFF0F1F3),
-            hintStyle: const TextStyle(color: Color(0xFF868D96), fontSize: 14),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 10,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(kRed), width: 1),
-            ),
-          ),
-          cardTheme: CardThemeData(
-            elevation: 0,
-            color: Colors.white,
-            surfaceTintColor: Colors.transparent,
-            margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Color(0xFFEDEEF0), width: 0.5),
-            ),
-          ),
+    scaffoldBackgroundColor: dark ? const Color(0xFF000000) : const Color(0xFFF4F5F7),
+    dividerColor: line,
+    appBarTheme: AppBarTheme(
+      backgroundColor: surface,
+      foregroundColor: fg,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleSpacing: 16,
+      shape: Border(bottom: BorderSide(color: line, width: 0.5)),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: fill,
+      selectedColor: const Color(kRed),
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      labelStyle: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: dark ? fg : const Color(0xFF33373D),
+      ),
+      secondaryLabelStyle: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: Colors.white,
+      ),
+      checkmarkColor: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    ),
+    listTileTheme: ListTileThemeData(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      titleTextStyle: TextStyle(fontSize: 15, color: fg, fontWeight: FontWeight.w500),
+      subtitleTextStyle: TextStyle(fontSize: 12, color: sub),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        textStyle: WidgetStateProperty.all(
+          const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-          colorScheme: const ColorScheme.dark(
-            primary: Color(kRed),
-            onPrimary: Colors.white,
-            surface: Color(0xFF000000),
-            onSurface: Color(0xFFF2F2F2),
-            onSurfaceVariant: Color(0xFF9A9AA0),
-            outline: Color(0xFF26262B),
-            surfaceContainerHighest: Color(0xFF17171A),
-            primaryContainer: Color(0xFF17171A),
-            onPrimaryContainer: Color(0xFF9A9AA0),
-          ),
-          scaffoldBackgroundColor: const Color(0xFF000000),
-          dividerColor: const Color(0xFF1E1E22),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF000000),
-            foregroundColor: Color(0xFFF2F2F2),
-            surfaceTintColor: Colors.transparent,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            centerTitle: false,
-            titleSpacing: 16,
-            shape: Border(
-              bottom: BorderSide(color: Color(0xFF1E1E22), width: 0.5),
-            ),
-          ),
-          chipTheme: ChipThemeData(
-            backgroundColor: const Color(0xFF17171A),
-            selectedColor: const Color(kRed),
-            side: BorderSide.none,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15),
-            ),
-            labelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFFF2F2F2),
-            ),
-            secondaryLabelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-            checkmarkColor: Colors.white,
-          ),
-          listTileTheme: const ListTileThemeData(
-            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            titleTextStyle: TextStyle(
-              fontSize: 15,
-              color: Color(0xFFF2F2F2),
-              fontWeight: FontWeight.w500,
-            ),
-            subtitleTextStyle: TextStyle(
-              fontSize: 12,
-              color: Color(0xFF9A9AA0),
-            ),
-          ),
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: const Color(0xFF17171A),
-            hintStyle: const TextStyle(color: Color(0xFF8E8E96), fontSize: 14),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 10,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(kRed), width: 1),
-            ),
-          ),
-          cardTheme: CardThemeData(
-            elevation: 0,
-            color: const Color(0xFF0D0D0F),
-            surfaceTintColor: Colors.transparent,
-            margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: Color(0xFF2E2E33), width: 0.5),
-            ),
-          ),
+        side: WidgetStateProperty.all(
+          BorderSide(color: dark ? const Color(0xFF2E2E33) : const Color(0xFFE0E1E5)),
         ),
-        builder: (ctx, child) => ValueListenableBuilder<double>(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? const Color(kRed)
+              : surface,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : (dark ? fg : const Color(0xFF33373D)),
+        ),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: fill,
+      hintStyle: TextStyle(color: dark ? const Color(0xFF8E8E96) : const Color(0xFF868D96), fontSize: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(kRed), width: 1),
+      ),
+    ),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: dark ? const Color(0xFF0D0D0F) : Colors.white,
+      surfaceTintColor: Colors.transparent,
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: dark ? const Color(0xFF2E2E33) : const Color(0xFFEDEEF0), width: 0.5),
+      ),
+    ),
+  );
+}
+
+class HupuHubApp extends StatelessWidget {
+  const HupuHubApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeMode,
+      builder: (_, mode, __) => MaterialApp(
+        title: 'HupuHub',
+        debugShowCheckedModeBanner: false,
+        themeMode: mode,
+        theme: hupuTheme(false),
+        darkTheme: hupuTheme(true),
+        builder: (ctx, child) {
+          syncWindowDark(mode == ThemeMode.dark ||
+              (mode == ThemeMode.system &&
+                  MediaQuery.platformBrightnessOf(ctx) == Brightness.dark));
+          return ValueListenableBuilder<double>(
           valueListenable: fontScale,
           builder: (_, scale, __) => MediaQuery(
             data: MediaQuery.of(ctx)
                 .copyWith(textScaler: TextScaler.linear(scale)),
             child: ValueListenableBuilder<String>(
               valueListenable: displayMode,
-              builder: (_, mode, __) => MediaQuery.sizeOf(ctx).width >= 760
-                  ? wideCenter(child!,
-                      maxWidth: mode == 'portrait' ? 760 : 1512)
-                  : child!,
+              // 恒定包裹：跨 760 阈值时若增删 wideCenter，整棵树换位
+              // 重建，RootPage/PageView 状态与滚动位置全丢（横竖切换错乱根源）。
+              builder: (_, mode, __) =>
+                  wideCenter(child!, maxWidth: mode == 'portrait' ? 760 : 1512),
             ),
           ),
-        ),
+          );
+        },
         navigatorKey: navigatorKey,
         scrollBehavior: const MaterialScrollBehavior().copyWith(
           dragDevices: {
@@ -340,6 +274,13 @@ class HupuHubApp extends StatelessWidget {
 // ---------- 宽屏（Mac/Windows）适配 ----------
 // 安卓窄屏保持原样；宽屏内容居中限宽、多列卡片，避免手机单列被拉宽显简陋。
 bool isWideCtx(BuildContext c) => MediaQuery.sizeOf(c).width >= 900;
+
+/// 横屏（侧边栏）布局判定，与 RootPage 一致：强制横/竖优先，自动看 760 阈值
+bool isWideLayout(BuildContext c) => displayMode.value == 'landscape'
+    ? true
+    : displayMode.value == 'portrait'
+        ? false
+        : MediaQuery.sizeOf(c).width >= 760;
 int feedCols(double w) => w >= 1180 ? 3 : (w >= 820 ? 2 : 1);
 
 Widget wideCenter(Widget child, {double maxWidth = 1280}) => LayoutBuilder(
@@ -380,8 +321,7 @@ Widget postFeed(
                 sliver: SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: cols,
-                    mainAxisExtent:
-                        132 * MediaQuery.textScalerOf(_).scale(1),
+                    mainAxisExtent: 132 * MediaQuery.textScalerOf(_).scale(1),
                     crossAxisSpacing: 2,
                     mainAxisSpacing: 2,
                   ),
@@ -564,6 +504,7 @@ Widget officialTabs({
   required ValueChanged<int> onTap,
   VoidCallback? onDoubleTapSelected,
   bool expand = false,
+  bool selectedBlack = false,
 }) =>
     _OfficialTabs(
       labels: labels,
@@ -571,6 +512,7 @@ Widget officialTabs({
       onTap: onTap,
       onDoubleTapSelected: onDoubleTapSelected,
       expand: expand,
+      selectedBlack: selectedBlack,
     );
 
 /// 官方标签栏：左右滑页面时频道栏同步滚动跟随，下划线全程滑动，
@@ -581,12 +523,14 @@ class _OfficialTabs extends StatefulWidget {
   final ValueChanged<int> onTap;
   final VoidCallback? onDoubleTapSelected;
   final bool expand;
+  final bool selectedBlack;
   const _OfficialTabs({
     required this.labels,
     required this.selected,
     required this.onTap,
     this.onDoubleTapSelected,
     this.expand = false,
+    this.selectedBlack = false,
   });
   @override
   State<_OfficialTabs> createState() => _OfficialTabsState();
@@ -646,7 +590,13 @@ class _OfficialTabsState extends State<_OfficialTabs> {
             fontSize: 15 + selT,
             height: 1.2,
             fontWeight: selT > 0.5 ? FontWeight.w700 : FontWeight.w400,
-            color: Color.lerp(base, const Color(kRed), selT),
+            color: Color.lerp(
+              base,
+              widget.selectedBlack
+                  ? (dark ? Colors.white : const Color(0xFF111318))
+                  : const Color(kRed),
+              selT,
+            ),
           ),
         ),
       ),
@@ -689,6 +639,7 @@ class _OfficialTabsState extends State<_OfficialTabs> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _follow(prog));
         return Container(
           height: 42,
+          width: double.infinity,
           decoration: BoxDecoration(
             color: dark ? const Color(0xFF050505) : Colors.white,
             border: Border(
@@ -768,6 +719,7 @@ class PostCard extends StatelessWidget {
   const PostCard(this.post, {super.key, this.fill = false});
   @override
   Widget build(BuildContext context) {
+    if (post.tid.startsWith('hot:')) return _hotCard(context);
     final meta = post.author;
     return Card(
       child: InkWell(
@@ -775,7 +727,12 @@ class PostCard extends StatelessWidget {
         hoverColor: const Color(kRed).withValues(alpha: 0.04),
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => PostPage(post)),
+          MaterialPageRoute(
+            // 热榜话题无帖子详情，点进搜索该话题的相关帖子
+            builder: (_) => post.tid.startsWith('hot:')
+                ? SearchPage(initialQuery: post.title)
+                : PostPage(post),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
@@ -834,34 +791,36 @@ class PostCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        const Icon(
-                          Icons.mode_comment_outlined,
-                          size: 13,
-                          color: Color(0xFF8A9099),
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${post.replies}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF868D96),
+                        if (!post.tid.startsWith('hot:')) ...[
+                          const SizedBox(width: 12),
+                          const Icon(
+                            Icons.mode_comment_outlined,
+                            size: 13,
+                            color: Color(0xFF8A9099),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Icon(
-                          Icons.thumb_up_outlined,
-                          size: 13,
-                          color: Color(0xFF8A9099),
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${post.lights}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF868D96),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${post.replies}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF868D96),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          const Icon(
+                            Icons.thumb_up_outlined,
+                            size: 13,
+                            color: Color(0xFF8A9099),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${post.lights}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF868D96),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -887,6 +846,130 @@ class PostCard extends StatelessWidget {
       ),
     );
   }
+  /// 热榜纯文字卡片：左大排名数字，中话题名+热度条，右热度数值。
+  /// 无配图也不空，优雅不花哨；前三名虎扑红，其余深灰（暗黑提亮）。
+  Widget _hotCard(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final rank = post.hotRank;
+    final heat = post.hotHeat;
+    final rankColor = rank > 0 && rank <= 3
+        ? const Color(kRed)
+        : (dark ? const Color(0xFF9AA3AE) : const Color(0xFF6B7280));
+    final heatText = heat >= 10000
+        ? '${(heat / 10000).toStringAsFixed(1)}万'
+        : '$heat';
+    // 热度条：以 1000 万为满格的平方根刻度，低热度也看得见差距
+    final frac = heat <= 0
+        ? 0.0
+        : (heat / 10000000).clamp(0.0, 1.0);
+    final barFrac = frac <= 0 ? 0.0 : (frac * frac + 2 * frac) / 3;
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        hoverColor: const Color(kRed).withValues(alpha: 0.04),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SearchPage(initialQuery: post.title),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 46,
+                child: Text(
+                  rank > 0 ? '$rank' : '—',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: rank >= 10 ? 26 : 30,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    color: rankColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      post.title,
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        height: 1.38,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 9),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: barFrac.clamp(0.04, 1.0),
+                        minHeight: 5,
+                        backgroundColor: dark
+                            ? const Color(0xFF26262B)
+                            : const Color(0xFFF0F1F3),
+                        valueColor: AlwaysStoppedAnimation(
+                          const Color(kRed).withValues(
+                              alpha: rank > 0 && rank <= 3 ? 0.9 : 0.45),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.local_fire_department,
+                          size: 15,
+                          color: const Color(kRed)
+                              .withValues(alpha: 0.85)),
+                      const SizedBox(width: 3),
+                      Text(
+                        heatText,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: dark
+                              ? const Color(0xFFE8ECF1)
+                              : const Color(0xFF2F3640),
+                          fontFeatures: const [
+                            FontFeature.tabularFigures()
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    '热度',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF868D96),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
 }
 
 /// 右滑返回提示（边缘右滑出现红色胶囊箭头）
@@ -1385,6 +1468,7 @@ class _RootPageState extends State<RootPage> {
   Timer? _unreadTimer;
   Timer? _barTimer;
   final _pageCtrl = PageController();
+  bool? _lastWide;
 
   void _go(int n, {bool record = true}) {
     if (n == _index) return;
@@ -1436,16 +1520,14 @@ class _RootPageState extends State<RootPage> {
     HomePage(),
     DiscoverPage(),
     ScorePage(),
-    SearchPage(),
     ProfilePage(),
     SettingsPage(),
   ];
-  static const _labels = ['首页', '发现', '评分', '搜索', '我的', '设置'];
+  static const _labels = ['首页', '发现', '评分', '我的', '设置'];
   static const _icons = [
     Icons.home_outlined,
     Icons.explore_outlined,
     Icons.star_outline,
-    Icons.search,
     Icons.person_outline,
     Icons.settings_outlined,
   ];
@@ -1453,7 +1535,6 @@ class _RootPageState extends State<RootPage> {
     Icons.home,
     Icons.explore,
     Icons.star,
-    Icons.search,
     Icons.person,
     Icons.settings,
   ];
@@ -1467,13 +1548,18 @@ class _RootPageState extends State<RootPage> {
   Widget _build(BuildContext context, String mode) {
     final screenW = MediaQuery.of(context).size.width;
     // 自动：窗口宽度低于 760 自动竖屏（底栏），达到阈值横屏（侧边栏）
-    final wide = mode == 'landscape'
-        ? true
-        : mode == 'portrait'
-            ? false
-            : screenW >= 760;
+    final wide = isWideLayout(context);
+    // 宽屏侧栏上下排列，页面须上下滑动；竖屏底栏左右排列，页面左右
+    // 滑动。横竖切换改变 PageView 轴向后，下一帧把控制器校准回当前
+    // 板块，避免旧轴向像素偏移换算到新轴向造成错位。
+    if (_lastWide != null && _lastWide != wide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pageCtrl.hasClients) _pageCtrl.jumpToPage(_index);
+      });
+    }
+    _lastWide = wide;
     final rail = wide && screenW < 760;
-    final sidebarW = rail ? 72.0 : 196.0;
+    final sidebarW = rail ? 76.0 : 212.0;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final body = NotificationListener<ScrollNotification>(
       onNotification: (n) {
@@ -1495,6 +1581,7 @@ class _RootPageState extends State<RootPage> {
       },
       child: PageView.builder(
         controller: _pageCtrl,
+        scrollDirection: wide ? Axis.vertical : Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: _pages.length,
         itemBuilder: (_, n) => _KeepAlive(child: _pages[n]),
@@ -1506,12 +1593,12 @@ class _RootPageState extends State<RootPage> {
           final nav = navigatorKey.currentState;
           if (nav != null && nav.canPop()) nav.pop();
         },
-        for (var n = 0; n < 6; n++)
+        for (var n = 0; n < 5; n++)
           SingleActivator(
             LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + n),
             meta: true,
           ): () => _go(n),
-        for (var n = 0; n < 6; n++)
+        for (var n = 0; n < 5; n++)
           SingleActivator(
             LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + n),
             control: true,
@@ -1532,132 +1619,248 @@ class _RootPageState extends State<RootPage> {
             }
           },
           child: Scaffold(
-            body: wide
-                ? Row(
-                    children: [
-                      Container(
-                        width: sidebarW,
-                        color: dark ? const Color(0xFF050505) : Colors.white,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding:
-                                  const EdgeInsets.fromLTRB(16, 20, 16, 12),
-                              child: Row(
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Image.asset(
-                                      'assets/icon.png',
-                                      width: 36,
-                                      height: 36,
-                                    ),
-                                  ),
-                                  if (!rail) const SizedBox(width: 10),
-                                  if (!rail)
-                                    const Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'HupuHub',
-                                          style: TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w800,
+            // 结构恒定（Stack+Row+侧栏容器+Expanded 永远在位），横竖
+            // 切换只改宽度/显隐。旧实现 wide 与窄屏是两棵不同结构的树，
+            // 切换时 body 换位重建：PageView 回到第 0 页而 _index 不变、
+            // 各列表滚动位置丢失，表现为位置错乱。底栏改 Stack 悬浮层，
+            // 不再增删 bottomNavigationBar 改变 body 高度。
+            body: Stack(
+              children: [
+                Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      width: wide ? sidebarW : 0,
+                      color: dark ? const Color(0xFF050505) : Colors.white,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: Alignment.centerLeft,
+                          minWidth: sidebarW,
+                          maxWidth: sidebarW,
+                          child: wide
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 20, 16, 12),
+                                      child: Row(
+                                        children: [
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            child: Image.asset(
+                                              'assets/icon.png',
+                                              width: 36,
+                                              height: 36,
+                                            ),
                                           ),
-                                        ),
-                                        Text(
-                                          'Flutter 版',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF868D96),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                ],
-                              ),
-                            ),
-                            for (var n = 0; n < 6; n++)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 2,
-                                ),
-                                child: ListTile(
-                                  dense: true,
-                                  leading: ValueListenableBuilder<int>(
-                                    valueListenable: unread,
-                                    builder: (_, v, __) => Badge(
-                                      isLabelVisible: n == 4 && v > 0,
-                                      label: Text(v > 99 ? '99+' : '$v'),
-                                      child: Icon(
-                                        _icons[n],
-                                        color: _index == n
-                                            ? const Color(kRed)
-                                            : null,
+                                          if (!rail) const SizedBox(width: 10),
+                                          if (!rail)
+                                            const Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'HupuHub',
+                                                  style: TextStyle(
+                                                    fontSize: 17,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  'Flutter 版',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: Color(0xFF868D96),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  title: rail ? null : Text(_labels[n]),
-                                  selected: _index == n,
-                                  selectedTileColor:
-                                      const Color(kRed).withValues(alpha: 0.08),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  onTap: () => _go(n),
-                                ),
-                              ),
-                            const Spacer(),
-                            _SidebarAccountCard(
-                              rail: rail,
-                              dark: dark,
-                              onTap: () => _go(4),
-                            ),
-                            if (!rail)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 8, 20, 2),
-                                child: Text(
-                                  '⌘/Ctrl + 1–6 切换板块 · Esc 返回',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: dark
-                                        ? const Color(0xFF8E8E96)
-                                        : const Color(0xFF9AA0A8),
-                                  ),
-                                ),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
-                              child: Text(
-                                rail ? '' : 'v${Store.version}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Color(0xFF868D96),
-                                ),
-                              ),
-                            ),
-                          ],
+                                    for (var n = 0; n < 5; n++) ...[
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 5,
+                                        ),
+                                        child: ListTile(
+                                          minTileHeight: 52,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 12),
+                                          hoverColor: const Color(kRed)
+                                              .withValues(alpha: 0.07),
+                                          leading: ValueListenableBuilder<int>(
+                                            valueListenable: unread,
+                                            builder: (_, v, __) => Badge(
+                                              isLabelVisible: n == 3 && v > 0,
+                                              label:
+                                                  Text(v > 99 ? '99+' : '$v'),
+                                              child: Container(
+                                                width: 36,
+                                                height: 36,
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(11),
+                                                  // 图标无红色大方块底，选中只靠胶囊高亮+红图标
+                                                  gradient: LinearGradient(
+                                                          colors: dark
+                                                              ? const [
+                                                                  Color(
+                                                                      0xFF2A2A30),
+                                                                  Color(
+                                                                      0xFF1B1B20),
+                                                                ]
+                                                              : const [
+                                                                  Color(
+                                                                      0xFFF4F5F7),
+                                                                  Color(
+                                                                      0xFFE8EAEE),
+                                                                ]),
+                                                  border: Border.all(
+                                                    color: (dark
+                                                            ? Colors.white
+                                                                .withValues(
+                                                                    alpha: 0.10)
+                                                            : Colors.black
+                                                                .withValues(
+                                                                    alpha:
+                                                                        0.06)),
+                                                  ),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: Colors.black
+                                                              .withValues(
+                                                                  alpha: 0.06),
+                                                      blurRadius: 6,
+                                                      offset:
+                                                          const Offset(0, 2),
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: Icon(
+                                                  _index == n
+                                                      ? _iconsOn[n]
+                                                      : _icons[n],
+                                                  size: 21,
+                                                  color: _index == n
+                                                      ? const Color(kRed)
+                                                      : (dark
+                                                          ? const Color(
+                                                              0xFFC9CDD4)
+                                                          : const Color(
+                                                              0xFF4A5058)),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          title: rail
+                                              ? null
+                                              : Text(_labels[n],
+                                                  style: TextStyle(
+                                                    fontSize: 14.5,
+                                                    letterSpacing: 4,
+                                                    fontWeight: _index == n
+                                                        ? FontWeight.w800
+                                                        : FontWeight.w600,
+                                                    color: _index == n
+                                                        ? const Color(kRed)
+                                                        : null,
+                                                  )),
+                                          selected: _index == n,
+                                          // 胶囊高亮：选中/悬停整行圆角胶囊
+                                          selectedTileColor: const Color(kRed)
+                                              .withValues(alpha: 0.12),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          onTap: () => _go(n),
+                                        ),
+                                      ),
+                                      // 选项间优雅分割：两端渐隐的发丝线
+                                      if (n < 4)
+                                        Container(
+                                          height: 1,
+                                          margin: EdgeInsets.symmetric(
+                                              horizontal: rail ? 20 : 24,
+                                              vertical: 1),
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(colors: [
+                                              Colors.transparent,
+                                              (dark
+                                                      ? Colors.white
+                                                      : Colors.black)
+                                                  .withValues(alpha: 0.14),
+                                              Colors.transparent,
+                                            ]),
+                                          ),
+                                        ),
+                                    ],
+                                    const Spacer(),
+                                    _SidebarAccountCard(
+                                      rail: rail,
+                                      dark: dark,
+                                      onTap: () => _go(3),
+                                    ),
+                                    if (!rail)
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            20, 10, 20, 0),
+                                        child: Text(
+                                          '⌘1–5 切换 · Esc 返回',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: dark
+                                                ? const Color(0xFF8E8E96)
+                                                : const Color(0xFF9AA0A8),
+                                          ),
+                                        ),
+                                      ),
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          20, 2, 20, 14),
+                                      child: Text(
+                                        rail ? '' : 'v${Store.version}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF868D96),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : const SizedBox.shrink(),
                         ),
                       ),
-                      // 优雅分割线：0.5 细线 + 低对比色，不再大黑线
-                      VerticalDivider(
-                        width: 0.5,
-                        thickness: 0.5,
-                        color: dark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.06),
-                      ),
-                      Expanded(child: wideCenter(body, maxWidth: 1280)),
-                    ],
-                  )
-                : (screenW >= 760 ? wideCenter(body, maxWidth: 760) : body),
-            extendBody: !wide,
-            bottomNavigationBar:
-                wide ? null : _GlassBottomBar(index: _index, onSelect: _go),
+                    ),
+                    // 优雅分割线：0.5 细线 + 低对比色，不再大黑线
+                    VerticalDivider(
+                      width: wide ? 0.5 : 0,
+                      thickness: 0.5,
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.06),
+                    ),
+                    Expanded(
+                      child: wideCenter(body, maxWidth: wide ? 1280 : 760),
+                    ),
+                  ],
+                ),
+                if (!wide)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _GlassBottomBar(index: _index, onSelect: _go),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1665,7 +1868,8 @@ class _RootPageState extends State<RootPage> {
   }
 }
 
-/// 侧边栏底部账号卡：头像/昵称/等级，未读红点，点击进「我的」
+/// 侧边栏底部账号卡：发丝线分隔 + 头像描边环 + 昵称/等级胶囊，
+/// 未登录右侧红色「登录」胶囊，未读数并入副行，点击进「我的」
 class _SidebarAccountCard extends StatelessWidget {
   final bool rail;
   final bool dark;
@@ -1676,97 +1880,176 @@ class _SidebarAccountCard extends StatelessWidget {
   Widget build(BuildContext context) =>
       ValueListenableBuilder<Map<String, String>>(
         valueListenable: accountProfile,
-        builder: (_, p, __) {
-          final loggedIn = ExtraApi.loggedIn;
-          final name = !loggedIn
-              ? '未登录'
-              : ((p['name'] ?? '').isEmpty ? '已登录' : p['name']!);
-          final sub = !loggedIn
-              ? '点击登录虎扑账号'
-              : [
-                  p['level'] ?? '',
-                  if ((p['fans'] ?? '').isNotEmpty) '粉丝 ${p['fans']}',
-                ].where((x) => x.isNotEmpty).join(' · ');
-          final avatar = CircleAvatar(
-            radius: rail ? 18 : 20,
-            backgroundColor: const Color(kRed),
-            backgroundImage: (p['avatar'] ?? '').isEmpty
-                ? null
-                : NetImageProvider(p['avatar']!),
-            child: (p['avatar'] ?? '').isEmpty
-                ? const Icon(Icons.person, color: Colors.white, size: 20)
-                : null,
-          );
-          return Padding(
-            padding: EdgeInsets.symmetric(horizontal: rail ? 10 : 12),
-            child: Material(
-              color: dark ? const Color(0xFF0D0D0F) : const Color(0xFFF4F5F7),
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: onTap,
-                child: Container(
-                  padding: EdgeInsets.all(rail ? 8 : 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: dark
-                          ? const Color(0xFF26262B)
-                          : const Color(0xFFE9EAED),
-                      width: 0.5,
-                    ),
-                  ),
-                  child: rail
-                      ? Center(
-                          child: ValueListenableBuilder<int>(
-                            valueListenable: unread,
-                            builder: (_, v, __) => Badge(
-                              isLabelVisible: v > 0,
-                              label: Text(v > 99 ? '99+' : '$v'),
-                              child: avatar,
-                            ),
-                          ),
-                        )
-                      : Row(
-                          children: [
-                            ValueListenableBuilder<int>(
-                              valueListenable: unread,
-                              builder: (_, v, __) => Badge(
-                                isLabelVisible: v > 0,
-                                label: Text(v > 99 ? '99+' : '$v'),
-                                child: avatar,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700)),
-                                  if (sub.isNotEmpty)
-                                    Text(sub,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF868D96))),
-                                ],
-                              ),
-                            ),
-                            const Icon(Icons.chevron_right,
-                                size: 18, color: Color(0xFF9AA0A8)),
-                          ],
-                        ),
+        builder: (_, p, __) => ValueListenableBuilder<int>(
+          valueListenable: unread,
+          builder: (_, unreadCount, __) {
+            final loggedIn = ExtraApi.loggedIn;
+            final name = !loggedIn
+                ? '未登录'
+                : ((p['name'] ?? '').isEmpty ? '已登录' : p['name']!);
+            final level = loggedIn ? (p['level'] ?? '') : '';
+            final sub = !loggedIn
+                ? '登录后同步关注与消息'
+                : [
+                    if ((p['fans'] ?? '').isNotEmpty) '粉丝 ${p['fans']}',
+                    if (unreadCount > 0)
+                      '未读 ${unreadCount > 99 ? '99+' : unreadCount}',
+                  ].join(' · ');
+            final avatar = Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(kRed).withValues(alpha: 0.35),
+                  width: 1.2,
                 ),
               ),
-            ),
-          );
-        },
+              child: CircleAvatar(
+                radius: rail ? 17 : 19,
+                backgroundColor:
+                    dark ? const Color(0xFF26262B) : const Color(0xFFF0F1F3),
+                backgroundImage: (p['avatar'] ?? '').isEmpty
+                    ? null
+                    : NetImageProvider(p['avatar']!),
+                child: (p['avatar'] ?? '').isEmpty
+                    ? Icon(Icons.person,
+                        color: dark
+                            ? const Color(0xFF8E8E96)
+                            : const Color(0xFF9AA0A8),
+                        size: 20)
+                    : null,
+              ),
+            );
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 0.5,
+                  margin: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [
+                      Colors.transparent,
+                      (dark ? Colors.white : Colors.black)
+                          .withValues(alpha: 0.10),
+                      Colors.transparent,
+                    ]),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: rail ? 8 : 10),
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      hoverColor: const Color(kRed).withValues(alpha: 0.05),
+                      onTap: onTap,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: rail ? 6 : 10, vertical: 10),
+                        child: rail
+                            ? Center(
+                                child: Badge(
+                                  isLabelVisible: unreadCount > 0,
+                                  label: Text(unreadCount > 99
+                                      ? '99+'
+                                      : '$unreadCount'),
+                                  child: avatar,
+                                ),
+                              )
+                            : Row(
+                                children: [
+                                  Badge(
+                                    isLabelVisible: unreadCount > 0,
+                                    label: Text(unreadCount > 99
+                                        ? '99+'
+                                        : '$unreadCount'),
+                                    child: avatar,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      height: 1.2)),
+                                            ),
+                                            if (level.isNotEmpty) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 1.5),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(kRed)
+                                                      .withValues(alpha: 0.10),
+                                                  borderRadius:
+                                                      BorderRadius.circular(99),
+                                                ),
+                                                child: Text(level,
+                                                    style: const TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: Color(kRed),
+                                                        height: 1.2)),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(sub.isEmpty ? '查看我的主页' : sub,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF868D96),
+                                                height: 1.2)),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  if (!loggedIn)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: const Color(kRed),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: const Text('登录',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                              height: 1.2)),
+                                    )
+                                  else
+                                    const Icon(Icons.chevron_right,
+                                        size: 18, color: Color(0xFF9AA0A8)),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       );
 }
 
@@ -1783,12 +2066,11 @@ class _GlassBottomBar extends StatefulWidget {
 }
 
 class _GlassBottomBarState extends State<_GlassBottomBar> {
-  static const _labels = ['首页', '发现', '评分', '搜索', '我的', '设置'];
+  static const _labels = ['首页', '发现', '评分', '我的', '设置'];
   static const _icons = [
     Icons.home_outlined,
     Icons.explore_outlined,
     Icons.star_outline,
-    Icons.search,
     Icons.person_outline,
     Icons.settings_outlined,
   ];
@@ -1796,7 +2078,6 @@ class _GlassBottomBarState extends State<_GlassBottomBar> {
     Icons.home,
     Icons.explore,
     Icons.star,
-    Icons.search,
     Icons.person,
     Icons.settings,
   ];
@@ -1808,19 +2089,19 @@ class _GlassBottomBarState extends State<_GlassBottomBar> {
 
   void _pick(double dx) {
     _dx = dx;
-    final itemW = _width / 6;
-    final n = (dx / itemW).floor().clamp(0, 5);
+    final itemW = _width / 5;
+    final n = (dx / itemW).floor().clamp(0, 4);
     if (n != _lensIndex && _active) HapticFeedback.selectionClick();
     setState(() {
       _active = true;
       _lensIndex = n;
-      _lensPos = (dx / itemW - 0.5).clamp(-0.5, 5.5);
+      _lensPos = (dx / itemW - 0.5).clamp(-0.5, 4.5);
     });
   }
 
   void _end() {
     if (!_active) return;
-    final target = (_dx / (_width / 6)).floor().clamp(0, 5);
+    final target = (_dx / (_width / 5)).floor().clamp(0, 4);
     setState(() {
       _active = false;
       _lensIndex = target;
@@ -1852,124 +2133,138 @@ class _GlassBottomBarState extends State<_GlassBottomBar> {
         valueListenable: bottomStyle,
         builder: (_, style, __) => SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: style == 'liquid' ? 28 : 18,
-                  sigmaY: style == 'liquid' ? 28 : 18,
-                ),
-                child: Container(
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: style == 'liquid'
-                        ? null
-                        : (dark ? Colors.black : Colors.white)
-                            .withValues(alpha: 0.82),
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
-                      color: Colors.white.withValues(
-                        alpha: style == 'liquid' ? 0.65 : 0.35,
-                      ),
-                      width: style == 'liquid' ? 1.2 : 1,
+          // 五格后缩短底栏：限宽 360 居中，两侧留白更优雅，
+          // 宽窗竖屏也不再拉满整屏。
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: style == 'liquid' ? 28 : 18,
+                      sigmaY: style == 'liquid' ? 28 : 18,
                     ),
-                    gradient: style == 'liquid'
-                        ? LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Colors.white.withValues(alpha: 0.35),
-                              Colors.white.withValues(alpha: 0.05),
-                              const Color(kRed).withValues(alpha: 0.08),
-                            ],
-                          )
-                        : null,
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 16,
-                        offset: Offset(0, 6),
+                    child: Container(
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: style == 'liquid'
+                            ? null
+                            : (dark ? Colors.black : Colors.white)
+                                .withValues(alpha: 0.82),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: Colors.white.withValues(
+                            alpha: style == 'liquid' ? 0.65 : 0.35,
+                          ),
+                          width: style == 'liquid' ? 1.2 : 1,
+                        ),
+                        gradient: style == 'liquid'
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.35),
+                                  Colors.white.withValues(alpha: 0.05),
+                                  const Color(kRed).withValues(alpha: 0.08),
+                                ],
+                              )
+                            : null,
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 16,
+                            offset: Offset(0, 6),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      _width = constraints.maxWidth;
-                      final itemW = _width / 6;
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanDown: (d) => _pick(d.localPosition.dx),
-                        onPanUpdate: (d) => _pick(d.localPosition.dx),
-                        onPanEnd: (_) => _end(),
-                        onPanCancel: _cancel,
-                        child: IgnorePointer(
-                          child: Stack(
-                            children: [
-                              AnimatedPositioned(
-                                duration: const Duration(milliseconds: 90),
-                                curve: Curves.easeOutCubic,
-                                left:
-                                    (_lensPos + 0.5) * itemW - (itemW - 6) / 2,
-                                top: 5,
-                                bottom: 5,
-                                width: itemW - 6,
-                                child: AnimatedOpacity(
-                                  duration: const Duration(milliseconds: 180),
-                                  opacity: _active ? 1 : 0,
-                                  child: AnimatedScale(
-                                    duration: const Duration(milliseconds: 220),
-                                    curve: Curves.easeOutBack,
-                                    scale: _active ? 1.12 : 0.8,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(24),
-                                        gradient: RadialGradient(
-                                          center: const Alignment(-0.45, -0.65),
-                                          radius: 1.15,
-                                          colors: [
-                                            Colors.white.withValues(
-                                              alpha: style == 'liquid'
-                                                  ? 0.85
-                                                  : 0.55,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          _width = constraints.maxWidth;
+                          final itemW = _width / 5;
+                          return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onPanDown: (d) => _pick(d.localPosition.dx),
+                            onPanUpdate: (d) => _pick(d.localPosition.dx),
+                            onPanEnd: (_) => _end(),
+                            onPanCancel: _cancel,
+                            child: IgnorePointer(
+                              child: Stack(
+                                children: [
+                                  AnimatedPositioned(
+                                    duration: const Duration(milliseconds: 90),
+                                    curve: Curves.easeOutCubic,
+                                    left: (_lensPos + 0.5) * itemW -
+                                        (itemW - 6) / 2,
+                                    top: 5,
+                                    bottom: 5,
+                                    width: itemW - 6,
+                                    child: AnimatedOpacity(
+                                      duration:
+                                          const Duration(milliseconds: 180),
+                                      opacity: _active ? 1 : 0,
+                                      child: AnimatedScale(
+                                        duration:
+                                            const Duration(milliseconds: 220),
+                                        curve: Curves.easeOutBack,
+                                        scale: _active ? 1.12 : 0.8,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(24),
+                                            gradient: RadialGradient(
+                                              center:
+                                                  const Alignment(-0.45, -0.65),
+                                              radius: 1.15,
+                                              colors: [
+                                                Colors.white.withValues(
+                                                  alpha: style == 'liquid'
+                                                      ? 0.85
+                                                      : 0.55,
+                                                ),
+                                                Colors.white
+                                                    .withValues(alpha: 0.22),
+                                                const Color(
+                                                  kRed,
+                                                ).withValues(alpha: 0.12),
+                                              ],
                                             ),
-                                            Colors.white
-                                                .withValues(alpha: 0.22),
-                                            const Color(
-                                              kRed,
-                                            ).withValues(alpha: 0.12),
-                                          ],
-                                        ),
-                                        border: Border.all(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.9,
+                                            border: Border.all(
+                                              color: Colors.white.withValues(
+                                                alpha: 0.9,
+                                              ),
+                                              width: 1.2,
+                                            ),
+                                            boxShadow: const [
+                                              BoxShadow(
+                                                color: Colors.black26,
+                                                blurRadius: 12,
+                                                offset: Offset(0, 4),
+                                              ),
+                                            ],
                                           ),
-                                          width: 1.2,
                                         ),
-                                        boxShadow: const [
-                                          BoxShadow(
-                                            color: Colors.black26,
-                                            blurRadius: 12,
-                                            offset: Offset(0, 4),
-                                          ),
-                                        ],
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  for (var n = 0; n < 6; n++)
-                                    Expanded(child: _item(context, n, style)),
+                                  Row(
+                                    children: [
+                                      for (var n = 0; n < 5; n++)
+                                        Expanded(
+                                            child: _item(context, n, style)),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1985,9 +2280,12 @@ class _GlassBottomBarState extends State<_GlassBottomBar> {
     final lens = style == 'liquid' && _active;
     final sel = _active ? n == _lensIndex : n == widget.index;
     final scale = lens ? 1 + 0.55 * math.exp(-dist * dist * 1.7) : 1.0;
+    // 未选中加深对比（玻璃底上 onSurfaceVariant 太淡看不清），选中红
     final color = sel
         ? const Color(kRed)
-        : Theme.of(context).colorScheme.onSurfaceVariant;
+        : (Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFFE8ECF1)
+            : const Color(0xFF2F3640));
     return TweenAnimationBuilder<double>(
       tween: Tween(end: scale),
       duration: const Duration(milliseconds: 160),
@@ -2002,7 +2300,7 @@ class _GlassBottomBarState extends State<_GlassBottomBar> {
           ValueListenableBuilder<int>(
             valueListenable: unread,
             builder: (_, v, __) => Badge(
-              isLabelVisible: n == 4 && v > 0,
+              isLabelVisible: n == 3 && v > 0,
               label: Text(v > 99 ? '99+' : '$v'),
               child:
                   Icon(sel ? _iconsOn[n] : _icons[n], size: 23, color: color),
@@ -2013,7 +2311,7 @@ class _GlassBottomBarState extends State<_GlassBottomBar> {
             _labels[n],
             style: TextStyle(
               fontSize: 11,
-              fontWeight: sel ? FontWeight.w700 : FontWeight.w400,
+              fontWeight: sel ? FontWeight.w700 : FontWeight.w600,
               color: color,
             ),
           ),
@@ -2130,11 +2428,9 @@ class _HomePageState extends State<HomePage> {
   bool _loadingMore = false;
   bool _hasMore = true;
   int _preCount = 0;
-  String _cursor = '';
   Object? _error;
   int _gen = 0;
   final _scroll = ScrollController();
-  bool _showTop = false;
   bool _atTop = true; // 赛程栏只在最顶端出现，与底栏显隐解耦
   Timer? _liveTimer;
 
@@ -2168,14 +2464,12 @@ class _HomePageState extends State<HomePage> {
     });
     _scroll.addListener(() {
       if (!_scroll.hasClients) return;
-      final show = _scroll.offset > 1200;
       // 根源修复：赛程栏此前绑 bottomBarVisible，停滑 800ms 定时器
       // 恢复底栏时赛程栏跟着弹出。现只认滚动位置：回到最顶端才出现，
       // 上滑/停下都不弹出。
       final atTop = _scroll.offset <= 4;
-      if ((show != _showTop || atTop != _atTop) && mounted) {
+      if (atTop != _atTop && mounted) {
         setState(() {
-          _showTop = show;
           _atTop = atTop;
         });
       }
@@ -2192,18 +2486,31 @@ class _HomePageState extends State<HomePage> {
   Future<List<Post>> _fetchPage(String id, String tag, int preCount) async {
     switch (id) {
       case 'hot':
-        return preCount == 0
-            ? HupuApi.hot()
-            : HupuApi.news('nba', preCount: preCount);
+        // 热榜 SSR 恒 30 条无分页，旧实现分页混入 NBA 资讯冒充热榜
+        return preCount == 0 ? HupuApi.hot() : Future.value(<Post>[]);
       case 'recommend':
-        return preCount == 0
-            ? HupuApi.homeFeed()
-            : HupuApi.news('recommend', preCount: preCount);
+        if (preCount == 0) return HupuApi.homeFeed();
+        // 根源：newsList 无 'recommend' tagCode，实测恒返回空数组，
+        // _hasMore 随即变 false 显示「没有更多了」。推荐分页改由各
+        // 频道资讯按 preCount 交错合并（每频道实测分页正常），
+        // 去重在 _loadMore 统一处理，可持续上滑加载。
+        final pages = await Future.wait([
+          for (final t in ['nba', 'fifa', 'lol', 'cba', 'kog', 'digital'])
+            HupuApi.news(t, preCount: preCount).catchError((_) => <Post>[]),
+        ]);
+        final out = <Post>[];
+        for (var i = 0; i < 8; i++) {
+          for (final page in pages) {
+            if (i < page.length) out.add(page[i]);
+          }
+        }
+        return out;
       case 'gambia':
-        final (posts, cursor) = await HupuApi.walkingStreet(
-          cursor: preCount == 0 ? '' : _cursor,
+        // 根源：步行街接口分页认 page，cursor 参数被忽略恒返回第一页，
+        // 去重后无新帖表现为上滑无反应。preCount 每页 +20、每页 10 条。
+        final (posts, _) = await HupuApi.walkingStreet(
+          page: preCount ~/ 10 + 1,
         );
-        _cursor = cursor;
         return posts;
       default:
         return HupuApi.news(tag, preCount: preCount);
@@ -2224,7 +2531,9 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _posts = [..._posts, ...fresh];
         _preCount = next;
-        _hasMore = more.length >= 6;
+        // 无新帖即停：部分频道 preCount 被接口忽略恒返回同页，
+        // 只看条数会永远「上滑加载更多」且反复请求
+        _hasMore = fresh.isNotEmpty && more.length >= 6;
         _loadingMore = false;
       });
       for (final post in fresh.take(10)) {
@@ -2243,7 +2552,6 @@ class _HomePageState extends State<HomePage> {
       _loading = true;
       _error = null;
       _preCount = 0;
-      _cursor = '';
       _hasMore = true;
     });
     final (id, _, tag) = _chs[_ch.clamp(0, _chs.length - 1)];
@@ -2321,19 +2629,7 @@ class _HomePageState extends State<HomePage> {
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
-      floatingActionButton: _showTop
-          ? FloatingActionButton.small(
-              backgroundColor: const Color(kRed),
-              foregroundColor: Colors.white,
-              tooltip: '返回顶部',
-              onPressed: () => _scroll.animateTo(
-                0,
-                duration: const Duration(milliseconds: 350),
-                curve: Curves.easeOutCubic,
-              ),
-              child: const Icon(Icons.arrow_upward),
-            )
-          : null,
+      // 回顶统一双击顶栏（全端），不再设红色回顶 FAB。
       body: Column(
         children: [
           officialTabs(
@@ -2444,31 +2740,33 @@ class _HomePageState extends State<HomePage> {
                   ? skeletonList()
                   : _error != null
                       ? errorRetry(_error!, _load)
-                      : RefreshIndicator(
-                          onRefresh: _load,
-                          color: const Color(kRed),
-                          child: NotificationListener<ScrollNotification>(
-                            onNotification: (n) {
-                              if (n.metrics.pixels >
-                                  n.metrics.maxScrollExtent - 1400) {
-                                _loadMore();
-                              }
-                              return false;
-                            },
-                            child: postFeed(
-                              _posts,
-                              controller: _scroll,
-                              footer: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Center(
-                                  child: _loadingMore
-                                      ? const CircularProgressIndicator()
-                                      : Text(_hasMore ? '上滑加载更多' : '没有更多了'),
+                      : _posts.isEmpty
+                          ? errorRetry('该频道暂无内容', _load)
+                          : RefreshIndicator(
+                              onRefresh: _load,
+                              color: const Color(kRed),
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: (n) {
+                                  if (n.metrics.pixels >
+                                      n.metrics.maxScrollExtent - 1400) {
+                                    _loadMore();
+                                  }
+                                  return false;
+                                },
+                                child: postFeed(
+                                  _posts,
+                                  controller: _scroll,
+                                  footer: Padding(
+                                    padding: const EdgeInsets.all(20),
+                                    child: Center(
+                                      child: _loadingMore
+                                          ? const CircularProgressIndicator()
+                                          : Text(_hasMore ? '上滑加载更多' : '没有更多了'),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
             ),
           ),
         ],
@@ -2764,7 +3062,12 @@ class MatchCard extends StatelessWidget {
                                   fontSize: 15,
                                   height: 1.15,
                                   fontWeight: FontWeight.w800,
-                                  color: isWin(idx) ? const Color(kRed) : null,
+                                  color: isWin(idx)
+                                      ? const Color(kRed)
+                                      : (Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? const Color(0xFFC9CDD3)
+                                          : const Color(0xFF4A5058)),
                                 ),
                               ),
                             ),
@@ -2822,7 +3125,12 @@ class MatchCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: win ? const Color(kRed) : null,
+                // 白卡上胜方红、负方深灰，两队都可读（深色卡负方浅灰）
+                color: win
+                    ? const Color(kRed)
+                    : (Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFFC9CDD3)
+                        : const Color(0xFF4A5058)),
               ),
             ),
           ],
@@ -3059,21 +3367,22 @@ class _DiscoverPageState extends State<DiscoverPage> {
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 260,
-          mainAxisExtent: 124,
+          maxCrossAxisExtent: 320,
+          mainAxisExtent: 88,
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
         ),
         itemCount: zones.length,
         itemBuilder: (_, n) {
           final z = zones[n];
-          // 专区封面卡：专区图铺满作封面，底部渐变压暗，
-          // 小头像 + 名称/帖子数叠在封面下沿，官方信息流式排版。
+          // 白卡小图标样式（图二）：白/深卡底，左侧小图标完整显示，
+          // 右侧名称深字 + 帖子数灰字，不再铺满封面。
+          final dark = Theme.of(context).brightness == Brightness.dark;
           return Card(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: InkWell(
               onTap: () => Navigator.push(
@@ -3082,67 +3391,50 @@ class _DiscoverPageState extends State<DiscoverPage> {
               ).then((_) {
                 if (mounted) setState(() {});
               }),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  netImg(z.logo, w: 420, h: 124),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Color(0x33000000),
-                          Color(0xCC000000),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: netImg(z.logo, w: 52, h: 52, fit: BoxFit.contain),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            z.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color:
+                                  dark ? Colors.white : const Color(0xFF191919),
+                            ),
+                          ),
+                          if (z.count.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              z.count,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: dark
+                                    ? const Color(0xFFB9B9BE)
+                                    : const Color(0xFF8A9099),
+                              ),
+                            ),
+                          ],
                         ],
-                        stops: [0.35, 0.65, 1],
                       ),
                     ),
-                  ),
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: 10,
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(9),
-                          child: netImg(z.logo, w: 36, h: 36),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                z.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              if (z.count.isNotEmpty)
-                                Text(
-                                  z.count,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Color(0xFFD8D8DC),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -3596,7 +3888,7 @@ class _ScorePageState extends State<ScorePage> {
                                 rows.add(
                                   LayoutBuilder(
                                     builder: (_, c) {
-                                      final cols = feedCols(c.maxWidth);
+                                      final cols = c.maxWidth >= 820 ? 2 : 1;
                                       if (cols == 1) {
                                         return Column(
                                           children: matches
@@ -3775,6 +4067,29 @@ Widget dataTable(
   );
 }
 
+
+/// 官方统计球衣号图标轮廓（首发橙/替补浅蓝灰）
+class _JerseyClipper extends CustomClipper<Path> {
+  const _JerseyClipper();
+  @override
+  Path getClip(Size size) {
+    final w = size.width, h = size.height;
+    return Path()
+      ..moveTo(w * 0.28, 0)
+      ..quadraticBezierTo(w * 0.5, h * 0.28, w * 0.72, 0)
+      ..lineTo(w, h * 0.18)
+      ..lineTo(w * 0.86, h * 0.42)
+      ..lineTo(w * 0.86, h)
+      ..lineTo(w * 0.14, h)
+      ..lineTo(w * 0.14, h * 0.42)
+      ..lineTo(0, h * 0.18)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
 class MatchPage extends StatefulWidget {
   final MatchItem match;
   const MatchPage(this.match, {super.key});
@@ -3788,6 +4103,10 @@ class _MatchPageState extends State<MatchPage> {
   bool _loading = true;
   Object? _error;
   int _tab = 0;
+  int _scoreTeam = 0;
+  int _boSel = 0;
+  String _awayRank = '';
+  String _homeRank = '';
   Timer? _timer;
 
   @override
@@ -3821,7 +4140,43 @@ class _MatchPageState extends State<MatchPage> {
       setState(() {
         _d = d;
         _loading = false;
+        if (s(d['awayRank']).isNotEmpty) _awayRank = s(d['awayRank']);
+        if (s(d['homeRank']).isNotEmpty) _homeRank = s(d['homeRank']);
       });
+      // 官方比分牌队名下客/主排名：matchInfo 排名常为空，球队页 header 补齐
+      if (widget.match.isBasketball &&
+          (_awayRank.isEmpty || _homeRank.isEmpty)) {
+        Future<String> rankOf(String name) async {
+          try {
+            final r = ExtraApi.resolveTeam(
+              name,
+              widget.match.league.toLowerCase(),
+            );
+            if (r == null) return '';
+            final e = await ExtraApi.teamEntry(r.$1, r.$2);
+            final h = m(e['header']);
+            final rank = s(h['rank']);
+            if (rank.isEmpty || rank == '0') return '';
+            final area = s(h['area']).toUpperCase();
+            if (area == 'E') return '东部第$rank';
+            if (area == 'W') return '西部第$rank';
+            return '第$rank';
+          } catch (_) {
+            return '';
+          }
+        }
+
+        final ranks = await Future.wait([
+          _awayRank.isEmpty ? rankOf(s(d['awayName'])) : Future.value(''),
+          _homeRank.isEmpty ? rankOf(s(d['homeName'])) : Future.value(''),
+        ]);
+        if (mounted) {
+          setState(() {
+            if (ranks[0].isNotEmpty) _awayRank = ranks[0];
+            if (ranks[1].isNotEmpty) _homeRank = ranks[1];
+          });
+        }
+      }
       if (_discuss.isEmpty) {
         try {
           final q = '${s(d['awayName'])} ${s(d['homeName'])}';
@@ -3889,213 +4244,897 @@ class _MatchPageState extends State<MatchPage> {
     );
   }
 
+  Color _hex(String hex, Color fallback) {
+    final h = hex.replaceAll('#', '').trim();
+    if (h.length == 6) {
+      final v = int.tryParse(h, radix: 16);
+      if (v != null) return Color(0xFF000000 | v);
+    }
+    return fallback;
+  }
+
+  /// 虎扑评分页（官方 App 一比一）：球队切换条 + 大头像球员卡，
+  /// 右侧大五星、蓝色大评分、JRs 评分人数，底部热门评论引用条。
   Widget _scoreList() {
     final board = m(_d['board']);
     final items = _maps(board['items']);
-    final groups = _maps(board['groups']);
+    var groups = _maps(board['groups'])
+        .where((g) => items.any((it) => it['teamId'] == g['teamId']))
+        .toList();
+    // 官方切换条客队在左、主队在右
+    groups.sort((a, b) {
+      int rank(Map<String, String> g) =>
+          g['name'] == s(_d['awayName']) ? 0 : (g['name'] == s(_d['homeName']) ? 1 : 2);
+      return rank(a).compareTo(rank(b));
+    });
     if (items.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(24),
         child: Center(child: Text('暂无评分数据')),
       );
     }
+    String countText(String raw) {
+      final n = int.tryParse(raw) ?? 0;
+      if (n <= 0) return '';
+      if (n >= 10000) return '${(n / 10000).toStringAsFixed(1)}万 JRs评分';
+      return '${n}JRs评分';
+    }
+
     Widget tile(Map<String, String> it) {
-      final avg = double.tryParse(it['score'] ?? '') ?? 0;
       return Card(
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () => _openScoreItem(it),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: netImg(it['logo'] ?? '', w: 48, h: 48),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              it['name'] ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Builder(
+              builder: (context) {
+                final dark =
+                    Theme.of(context).brightness == Brightness.dark;
+                final scoreColor = _hex(
+                  dark
+                      ? (it['scoreColorNight'] ?? '')
+                      : (it['scoreColorDay'] ?? ''),
+                  dark ? const Color(0xFF53D0FE) : const Color(0xFF28A4ED),
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: netImg(it['logo'] ?? '',
+                              w: 62, h: 87, fit: BoxFit.cover),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                it['name'] ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                          ),
-                          if ((it['label'] ?? '').isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            officialBadge(it['label']!),
-                          ],
-                        ],
-                      ),
-                      if ((it['stats'] ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          it['stats']!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF7C828B),
+                              if ((it['stats'] ?? '').isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  it['stats']!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: Color(0xFF8A9099),
+                                  ),
+                                ),
+                              ],
+                              if ((it['label'] ?? '').isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: _hex(
+                                      dark
+                                          ? (it['labelBgNight'] ?? '')
+                                          : (it['labelBgDay'] ?? ''),
+                                      const Color(kRed)
+                                          .withValues(alpha: .09),
+                                    ),
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                  child: Text(
+                                    it['label']!,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      height: 1.25,
+                                      fontWeight: FontWeight.w600,
+                                      color: _hex(
+                                        dark
+                                            ? (it['labelTextNight'] ?? '')
+                                            : (it['labelTextDay'] ?? ''),
+                                        const Color(kRed),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var star = 0; star < 5; star++)
+                                  Icon(
+                                    Icons.star,
+                                    size: 21,
+                                    color: dark
+                                        ? const Color(0xFF3C4046)
+                                        : const Color(0xFFD8DBDF),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              it['score'] ?? '',
+                              style: TextStyle(
+                                fontSize: 29,
+                                height: 1.1,
+                                fontWeight: FontWeight.w800,
+                                color: scoreColor,
+                              ),
+                            ),
+                            if (countText(it['scoreCount'] ?? '')
+                                .isNotEmpty)
+                              Text(
+                                countText(it['scoreCount'] ?? ''),
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: Color(0xFF8A9099),
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
-                      const SizedBox(height: 3),
-                      Text(
-                        [
-                          if ((it['scoreCount'] ?? '').isNotEmpty)
-                            '${it['scoreCount']}人评分',
-                          if ((it['commentCount'] ?? '').isNotEmpty)
-                            '${it['commentCount']}评论',
-                        ].join(' · '),
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xFF868D96),
+                    ),
+                    if ((it['hotComment'] ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding:
+                            const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? const Color(0xFF2A2118)
+                              : const Color(0xFFFFF6EC),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                it['hotComment']!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: dark
+                                      ? const Color(0xFFD8A679)
+                                      : const Color(0xFF9A5B33),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.open_in_new,
+                              size: 15,
+                              color: dark
+                                  ? const Color(0xFFD8A679)
+                                  : const Color(0xFFB07A4F),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      it['score'] ?? '',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        height: 1.1,
-                        fontWeight: FontWeight.w800,
-                        color: Color(kRed),
-                      ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var star = 1; star <= 5; star++)
-                          Icon(
-                            avg >= star * 2 - 1
-                                ? Icons.star
-                                : Icons.star_border,
-                            size: 11,
-                            color: const Color(kRed),
-                          ),
-                      ],
-                    ),
                   ],
-                ),
-              ],
+                );
+              },
             ),
           ),
         ),
       );
     }
 
-    final grouped = groups
-        .where((g) => items.any((it) => it['teamId'] == g['teamId']))
+    // 宽屏评分双列，窄屏单列
+    Widget tiles(List<Map<String, String>> list) => LayoutBuilder(
+          builder: (_, c) {
+            if (c.maxWidth < 820) {
+              return Column(children: list.map(tile).toList());
+            }
+            return Column(
+              children: [
+                for (var i = 0; i < list.length; i += 2)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: tile(list[i])),
+                      const SizedBox(width: 4),
+                      if (i + 1 < list.length)
+                        Expanded(child: tile(list[i + 1]))
+                      else
+                        const Spacer(),
+                    ],
+                  ),
+              ],
+            );
+          },
+        );
+
+    // 电竞官方评分页：全场评分对比 + 局次切换 + 两队/趣评切换
+    final bos = l(board['bos'])
+        .map((e) => (
+              name: s(m(e)['name']),
+              items: _maps(m(e)['items']),
+            ))
+        .where((b) => b.items.isNotEmpty)
         .toList();
-    if (grouped.length < 2) {
-      return Column(children: items.map(tile).toList());
+    if (widget.match.isEsports && bos.isNotEmpty && groups.length >= 2) {
+      final boSel = _boSel.clamp(0, bos.length - 1);
+      final boItems = bos[boSel].items;
+      bool isPlayer(Map<String, String> it) =>
+          (it['type'] ?? '').isEmpty || it['type'] == 'player';
+      // 全场聚合：同名同队跨局加权平均
+      List<Map<String, String>> aggregate(String teamId) {
+        final byName = <String, List<Map<String, String>>>{};
+        for (final b in bos) {
+          for (final it in b.items) {
+            if (it['teamId'] == teamId && isPlayer(it)) {
+              byName.putIfAbsent(it['name'] ?? '', () => []).add(it);
+            }
+          }
+        }
+        final out = <Map<String, String>>[];
+        byName.forEach((name, list) {
+          var weighted = 0.0, count = 0;
+          for (final it in list) {
+            final c = i(it['scoreCount']);
+            weighted += (double.tryParse(it['score'] ?? '') ?? 0) * c;
+            count += c;
+          }
+          out.add({
+            ...list.first,
+            'score': count == 0 ? '' : (weighted / count).toStringAsFixed(1),
+            'scoreCount': '$count',
+          });
+        });
+        out.sort((a, b) =>
+            (double.tryParse(b['score'] ?? '') ?? 0)
+                .compareTo(double.tryParse(a['score'] ?? '') ?? 0));
+        return out;
+      }
+
+      final leftAll = aggregate(groups[0]['teamId'] ?? '');
+      final rightAll = aggregate(groups[1]['teamId'] ?? '');
+      final rows = leftAll.length > rightAll.length
+          ? leftAll.length
+          : rightAll.length;
+      Widget compareCell(Map<String, String>? it, bool left) {
+        if (it == null) return const Expanded(child: SizedBox());
+        final score = double.tryParse(it['score'] ?? '') ?? 0;
+        final color = score >= 8
+            ? const Color(0xFF28A4ED)
+            : (score >= 6
+                ? const Color(0xFFF5A623)
+                : const Color(0xFFE5484D));
+        final name = Expanded(
+          child: Text(
+            it['name'] ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: left ? TextAlign.right : TextAlign.left,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        );
+        final badge = Container(
+          width: 44,
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            it['score'] ?? '',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w800, color: color),
+          ),
+        );
+        return Expanded(
+          child: InkWell(
+            onTap: () => _openScoreItem(it),
+            child: Row(
+              children: left
+                  ? [name, const SizedBox(width: 8), badge]
+                  : [badge, const SizedBox(width: 8), name],
+            ),
+          ),
+        );
+      }
+
+      final switchLabels = [
+        groups[0]['name'] ?? '',
+        groups[1]['name'] ?? '',
+        '趣评',
+      ];
+      final sel = _scoreTeam.clamp(0, switchLabels.length - 1);
+      final shown = sel == 2
+          ? boItems.where((it) => !isPlayer(it)).toList()
+          : boItems
+              .where((it) =>
+                  it['teamId'] == groups[sel]['teamId'] && isPlayer(it))
+              .toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          sectionTitle('全场评分对比'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Flexible(
+                              child: Text(groups[0]['name'] ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                            const SizedBox(width: 6),
+                            netImg(groups[0]['logo'] ?? '',
+                                w: 26, h: 26, fit: BoxFit.contain),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(
+                        width: 44,
+                        child: Text('VS',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 12, color: Color(0xFF8A9099))),
+                      ),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            netImg(groups[1]['logo'] ?? '',
+                                w: 26, h: 26, fit: BoxFit.contain),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(groups[1]['name'] ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  for (var r = 0; r < rows; r++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: [
+                          compareCell(
+                              r < leftAll.length ? leftAll[r] : null, true),
+                          const SizedBox(
+                            width: 44,
+                            child: Icon(Icons.sports_esports,
+                                size: 17, color: Color(0xFFB7BCC4)),
+                          ),
+                          compareCell(
+                              r < rightAll.length ? rightAll[r] : null, false),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // 局次切换（官方：第N局横排，选中红字下划线）
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 2),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var n = 0; n < bos.length; n++)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _boSel = n),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 22),
+                        padding: const EdgeInsets.only(bottom: 6),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              width: 2.5,
+                              color: n == boSel
+                                  ? const Color(kRed)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          bos[n].name,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: n == boSel
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: n == boSel
+                                ? const Color(kRed)
+                                : const Color(0xFF8A9099),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // 两队 / 趣评切换条
+          Builder(
+            builder: (context) {
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              return Container(
+                margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0xFF17171A)
+                      : const Color(0xFFF2F3F5),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Row(
+                  children: [
+                    for (var n = 0; n < switchLabels.length; n++)
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _scoreTeam = n),
+                          child: Container(
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: n == sel
+                                  ? (dark
+                                      ? const Color(0xFF26262B)
+                                      : Colors.white)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (n < 2) ...[
+                                  netImg(groups[n]['logo'] ?? '',
+                                      w: 24, h: 24, fit: BoxFit.contain),
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    switchLabels[n],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: n == sel
+                                          ? FontWeight.w700
+                                          : FontWeight.w400,
+                                      color: n == sel
+                                          ? (dark
+                                              ? Colors.white
+                                              : const Color(0xFF111318))
+                                          : const Color(0xFF8A9099),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+          if (shown.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('暂无评分数据')),
+            )
+          else
+            tiles(shown),
+        ],
+      );
     }
-    final used = <String>{};
+
+    if (groups.length < 2) return tiles(items);
+    final sel = _scoreTeam.clamp(0, groups.length - 1);
+    final teamItems =
+        items.where((it) => it['teamId'] == groups[sel]['teamId']).toList();
+    final used = items
+        .where((it) => groups.any((g) => g['teamId'] == it['teamId']))
+        .map((it) => it['bizNo'])
+        .toSet();
+    final rest = items.where((it) => !used.contains(it['bizNo'])).toList();
     return Column(
       children: [
-        for (final g in grouped) ...[
-          sectionTitle(g['name'] ?? ''),
-          ...items.where((it) => it['teamId'] == g['teamId']).map((it) {
-            used.add(it['bizNo'] ?? '');
-            return tile(it);
-          }),
-        ],
-        if (items.any((it) => !used.contains(it['bizNo']))) ...[
+        // 官方球队切换条：灰底，选中白底黑字，未选中灰字
+        Builder(
+          builder: (context) {
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            return Container(
+              margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: dark
+                    ? const Color(0xFF17171A)
+                    : const Color(0xFFF2F3F5),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Row(
+                children: [
+                  for (var n = 0; n < groups.length; n++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _scoreTeam = n),
+                        child: Container(
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: n == sel
+                                ? (dark
+                                    ? const Color(0xFF26262B)
+                                    : Colors.white)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              netImg(groups[n]['logo'] ?? '',
+                                  w: 24, h: 24, fit: BoxFit.contain),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  groups[n]['name'] ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: n == sel
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                    color: n == sel
+                                        ? (dark
+                                            ? Colors.white
+                                            : const Color(0xFF111318))
+                                        : const Color(0xFF8A9099),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+        tiles(teamItems),
+        if (rest.isNotEmpty) ...[
           sectionTitle('其他'),
-          ...items.where((it) => !used.contains(it['bizNo'])).map(tile),
+          tiles(rest),
         ],
       ],
     );
   }
 
+  /// 比赛技术统计（官方 App 写法）：姓氏短名（alias）不截断、名字前不加
+  /// “首发”二字；前五首发橙色球衣号、替补浅蓝灰球衣号、中间分隔线；
+  /// 表头齐全可横滑；底部总计/命中率/本场未出场。
   Widget _boxTable(String title, List<Map<String, String>> box) {
     if (box.isEmpty) return const SizedBox.shrink();
     final boardItems = _maps(m(_d['board'])['items']);
+    final played = box.where((x) => x['dnp'] != '1').toList();
+    final dnp = box.where((x) => x['dnp'] == '1').toList();
+    final starters = played.where((x) => x['starter'] == '首发').toList();
+    final bench = played.where((x) => x['starter'] != '首发').toList();
+    final ordered = [...starters, ...bench];
+    String shortName(Map<String, String> x) {
+      final alias = (x['alias'] ?? '').trim();
+      if (alias.isNotEmpty) return alias;
+      final name = x['name'] ?? '';
+      final parts = name.split(RegExp(r'[-·]'));
+      return parts.length > 1 ? parts.last : name;
+    }
+
+    int num(String? v) => int.tryParse((v ?? '').trim()) ?? 0;
+    (int, int) madeAtt(String? v) {
+      final parts = (v ?? '').split(RegExp(r'[-/]'));
+      if (parts.length != 2) return (0, 0);
+      return (num(parts[0]), num(parts[1]));
+    }
+
+    String sumKey(String k) =>
+        '${ordered.fold(0, (a, x) => a + num(x[k]))}';
+    String sumPair(String k) {
+      var made = 0, att = 0;
+      for (final x in ordered) {
+        final (m1, a1) = madeAtt(x[k]);
+        made += m1;
+        att += a1;
+      }
+      return '$made-$att';
+    }
+
+    String pct(String k) {
+      var made = 0, att = 0;
+      for (final x in ordered) {
+        final (m1, a1) = madeAtt(x[k]);
+        made += m1;
+        att += a1;
+      }
+      if (att == 0) return '-';
+      return '${(made * 100 / att).toStringAsFixed(1)}%';
+    }
+
+    const headers = [
+      '球员', '时间', '得分', '篮板', '助攻', '投篮', '三分', '罚球',
+      '抢断', '盖帽', '失误', '犯规', '正负', '评分',
+    ];
+    const widths = <double>[
+      124, 56, 44, 44, 44, 58, 58, 58, 44, 44, 44, 44, 48, 48,
+    ];
+    List<String> cells(Map<String, String> x) => [
+          shortName(x),
+          x['mins'] ?? '',
+          x['pts'] ?? '',
+          x['reb'] ?? '',
+          x['ast'] ?? '',
+          (x['fg'] ?? '').replaceAll('/', '-'),
+          (x['tp'] ?? '').replaceAll('/', '-'),
+          (x['ft'] ?? '').replaceAll('/', '-'),
+          x['stl'] ?? '',
+          x['blk'] ?? '',
+          x['to'] ?? '',
+          x['pf'] ?? '',
+          x['pm'] ?? '',
+          x['score'] ?? '',
+        ];
+    final totalCells = [
+      '总计', '-', sumKey('pts'), sumKey('reb'), sumKey('ast'),
+      sumPair('fg'), sumPair('tp'), sumPair('ft'), sumKey('stl'),
+      sumKey('blk'), sumKey('to'), sumKey('pf'), '', '',
+    ];
+    final pctCells = [
+      '命中率', '', '', '', '', pct('fg'), pct('tp'), pct('ft'),
+      '', '', '', '', '', '',
+    ];
+
+    void openPlayer(Map<String, String> x) {
+      for (final it in boardItems) {
+        if (it['itemId'] == x['playerId'] || it['name'] == x['name']) {
+          _openScoreItem(it);
+          return;
+        }
+      }
+      if ((x['playerId'] ?? '').isNotEmpty) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PlayerPage(
+              x['playerId']!,
+              name: x['name'] ?? '',
+              league: widget.match.league,
+              logo: x['logo'] ?? '',
+            ),
+          ),
+        );
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         sectionTitle(title),
-        dataTable(
-          const [
-            '球员',
-            '时间',
-            '得分',
-            '篮板',
-            '助攻',
-            '抢断',
-            '盖帽',
-            '投篮',
-            '命中率',
-            '三分',
-            '三分率',
-            '罚球',
-            '罚球率',
-            '失误',
-            '犯规',
-            '正负',
-            '评分',
-          ],
-          box
-              .map(
-                (x) => [
-                  '${x['starter'] == '首发' ? '首发 ' : ''}${x['name'] ?? ''}${x['dnp'] == '1' ? '（未出场）' : ''}',
-                  x['mins'] ?? '',
-                  x['pts'] ?? '',
-                  x['reb'] ?? '',
-                  x['ast'] ?? '',
-                  x['stl'] ?? '',
-                  x['blk'] ?? '',
-                  x['fg'] ?? '',
-                  x['fgp'] ?? '',
-                  x['tp'] ?? '',
-                  x['tpp'] ?? '',
-                  x['ft'] ?? '',
-                  x['ftp'] ?? '',
-                  x['to'] ?? '',
-                  x['pf'] ?? '',
-                  x['pm'] ?? '',
-                  x['score'] ?? '',
-                ],
-              )
-              .toList(),
-          onRowTap: (r) {
-            final x = box[r];
-            for (final it in boardItems) {
-              if (it['itemId'] == x['playerId'] || it['name'] == x['name']) {
-                _openScoreItem(it);
-                return;
+        Card(
+          child: Builder(
+            builder: (context) {
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              final zebra = dark
+                  ? const Color(0xFF17171A)
+                  : const Color(0xFFF5F6F8);
+              Widget jersey(String number, bool starter) => ClipPath(
+                    clipper: const _JerseyClipper(),
+                    child: Container(
+                      width: 30,
+                      height: 26,
+                      alignment: Alignment.center,
+                      color: starter
+                          ? const Color(0xFFF08A1D)
+                          : (dark
+                              ? const Color(0xFF3A424E)
+                              : const Color(0xFFD7DEE8)),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Text(
+                          number,
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1,
+                            fontWeight: FontWeight.w800,
+                            color: starter
+                                ? Colors.white
+                                : (dark
+                                    ? const Color(0xFFD7DEE8)
+                                    : const Color(0xFF4A5568)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+              Widget row(List<String> cs,
+                  {Map<String, String>? player,
+                  bool header = false,
+                  bool bold = false,
+                  Color? bg}) {
+                return InkWell(
+                  onTap: player == null ? null : () => openPlayer(player),
+                  child: Container(
+                    color: bg,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        for (var c = 0; c < headers.length; c++)
+                          SizedBox(
+                            width: widths[c],
+                            height: 38,
+                            child: c == 0 && player != null
+                                ? Row(
+                                    children: [
+                                      jersey(player['number'] ?? '',
+                                          player['starter'] == '首发'),
+                                      const SizedBox(width: 7),
+                                      Expanded(
+                                        child: Text(
+                                          cs[c],
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : Align(
+                                    alignment: c == 0
+                                        ? Alignment.centerLeft
+                                        : Alignment.center,
+                                    child: Text(
+                                      cs[c],
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontSize: header ? 12.5 : 13.5,
+                                        fontWeight: header || bold
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
               }
-            }
-            if ((x['playerId'] ?? '').isNotEmpty) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PlayerPage(
-                    x['playerId']!,
-                    name: x['name'] ?? '',
-                    league: widget.match.league,
-                    logo: x['logo'] ?? '',
+
+              final tableWidth =
+                  widths.fold(0.0, (a, b) => a + b) + 24;
+              return LayoutBuilder(
+                builder: (_, c) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: SizedBox(
+                    width: tableWidth < c.maxWidth ? c.maxWidth : tableWidth,
+                    child: Column(
+                      children: [
+                        row(headers, header: true),
+                        for (var r = 0; r < ordered.length; r++) ...[
+                          if (r == starters.length && bench.isNotEmpty)
+                            Divider(
+                              height: 1,
+                              thickness: 0.8,
+                              color: dark
+                                  ? const Color(0xFF2E2E33)
+                                  : const Color(0xFFD9DCE1),
+                            ),
+                          row(
+                            cells(ordered[r]),
+                            player: ordered[r],
+                            bg: r.isOdd ? zebra : null,
+                          ),
+                        ],
+                        row(totalCells, bold: true, bg: zebra),
+                        row(pctCells),
+                        if (dnp.isNotEmpty)
+                          ExpansionTile(
+                            tilePadding:
+                                const EdgeInsets.symmetric(horizontal: 12),
+                            title: Text(
+                              '本场${dnp.length}人未出场',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF868D96),
+                              ),
+                            ),
+                            children: [
+                              for (final x in dnp)
+                                InkWell(
+                                  onTap: () => openPlayer(x),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        12, 4, 12, 4),
+                                    child: Row(
+                                      children: [
+                                        jersey(x['number'] ?? '', false),
+                                        const SizedBox(width: 7),
+                                        Text(
+                                          shortName(x),
+                                          style: const TextStyle(
+                                              fontSize: 13.5),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(height: 6),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );
-            }
-          },
+            },
+          ),
         ),
       ],
     );
@@ -4105,7 +5144,11 @@ class _MatchPageState extends State<MatchPage> {
   Widget build(BuildContext context) {
     final match = widget.match;
     final quarter = m(_d['quarter']);
-    final tabs = ['战报', '虎扑评分', '统计', '讨论'];
+    final esport = match.isEsports;
+    // 篮球去掉无数据的实时胜率；电竞只保留虎扑评分和讨论
+    final tabs = esport
+        ? ['虎扑评分', '讨论']
+        : ['战报', '虎扑评分', '统计', '讨论', '直播'];
     return SwipeBack(
       child: Scaffold(
         appBar: topBar(
@@ -4120,15 +5163,13 @@ class _MatchPageState extends State<MatchPage> {
                 ? errorRetry(_error!, _load)
                 : Column(
                     children: [
-                      // 比分牌固定紧凑版：左右滑只滑下方标签内容
+                      // 比分牌（官方 App 一比一）：两队图标在两边、比分在中间，
+                      // 已结束与日期在比分中间上方，客/主排名在队名下方；
+                      // 比分牌固定，左右滑只滑下方标签内容
                       Builder(
                         builder: (context) {
-                          final dark =
-                              Theme.of(context).brightness == Brightness.dark;
-                          Widget side(String nameK, String logoK, String scoreK,
-                              String otherK) {
-                            final win = (int.tryParse(s(_d[scoreK])) ?? 0) >
-                                (int.tryParse(s(_d[otherK])) ?? 0);
+                          Widget side(String nameK, String logoK,
+                              String rank, String tag) {
                             return Expanded(
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
@@ -4137,26 +5178,24 @@ class _MatchPageState extends State<MatchPage> {
                                 child: Column(
                                   children: [
                                     netImg(s(_d[logoK]),
-                                        w: 44, h: 44, fit: BoxFit.contain),
-                                    const SizedBox(height: 5),
+                                        w: 54, h: 54, fit: BoxFit.contain),
+                                    const SizedBox(height: 6),
                                     Text(
                                       s(_d[nameK]),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700),
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white),
                                     ),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      s(_d[scoreK]).isEmpty
-                                          ? '-'
-                                          : s(_d[scoreK]),
-                                      style: TextStyle(
-                                        fontSize: 30,
-                                        height: 1.15,
-                                        fontWeight: FontWeight.w800,
-                                        color: win ? const Color(kRed) : null,
-                                      ),
+                                      rank.isEmpty ? tag : '$tag/$rank',
+                                      maxLines: 1,
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF8A919E)),
                                     ),
                                   ],
                                 ),
@@ -4164,103 +5203,127 @@ class _MatchPageState extends State<MatchPage> {
                             );
                           }
 
+                          Widget scoreText(String scoreK, String otherK) {
+                            final win =
+                                (int.tryParse(s(_d[scoreK])) ?? 0) >
+                                    (int.tryParse(s(_d[otherK])) ?? 0);
+                            return Text(
+                              s(_d[scoreK]).isEmpty ? '-' : s(_d[scoreK]),
+                              style: TextStyle(
+                                fontSize: 34,
+                                height: 1.1,
+                                fontWeight: FontWeight.w700,
+                                color: win
+                                    ? Colors.white
+                                    : const Color(0xFF9AA3B2),
+                              ),
+                            );
+                          }
+
+                          final dt = DateTime.tryParse(s(_d['matchTime'])) ??
+                              widget.match.startTime;
+                          final dateText = dt == null
+                              ? ''
+                              : '${dt.month}月${dt.day}日';
+                          final timeText = dt == null
+                              ? ''
+                              : '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
                           return Container(
-                            margin: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                            decoration: const BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: dark
-                                    ? const [
-                                        Color(0xFF26262A),
-                                        Color(0xFF050505)
-                                      ]
-                                    : const [
-                                        Color(0xFFFFF1F2),
-                                        Colors.white,
-                                        Color(0xFFF4F6FB)
-                                      ],
-                              ),
-                              border: Border.all(
-                                color: dark
-                                    ? const Color(0xFF333338)
-                                    : const Color(0xFFF0E2E3),
-                                width: 0.7,
+                                colors: [
+                                  Color(0xFF232838),
+                                  Color(0xFF12151F),
+                                  Color(0xFF0B0D14),
+                                ],
+                                stops: [0, 0.55, 1],
                               ),
                             ),
-                            child: Column(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    if (match.live) ...[
-                                      Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: const BoxDecoration(
-                                          color: Color(kRed),
-                                          shape: BoxShape.circle,
+                                side('awayName', 'awayLogo', _awayRank, '客'),
+                                Expanded(
+                                  flex: 2,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 14),
+                                    child: Column(
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            if (match.live) ...[
+                                              Container(
+                                                width: 7,
+                                                height: 7,
+                                                decoration:
+                                                    const BoxDecoration(
+                                                  color: Color(kRed),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                            ],
+                                            Text(
+                                              s(_d['statusDesc']),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: match.live
+                                                    ? const Color(kRed)
+                                                    : const Color(
+                                                        0xFFD6DAE1),
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                    ],
-                                    Text(
-                                      s(_d['statusDesc']),
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        color: match.live
-                                            ? const Color(kRed)
-                                            : const Color(0xFF868D96),
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    side('awayName', 'awayLogo', 'awayScore',
-                                        'homeScore'),
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 34),
-                                      child: Text(
-                                        ':',
-                                        style: TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFFB8BCC4),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.center,
+                                          children: [
+                                            scoreText(
+                                                'awayScore', 'homeScore'),
+                                            const SizedBox(width: 10),
+                                            Column(
+                                              children: [
+                                                if (dateText.isNotEmpty)
+                                                  Text(
+                                                    dateText,
+                                                    style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      color:
+                                                          Color(0xFF9AA3B2),
+                                                    ),
+                                                  ),
+                                                if (timeText.isNotEmpty)
+                                                  Text(
+                                                    timeText,
+                                                    style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      color:
+                                                          Color(0xFF9AA3B2),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            const SizedBox(width: 10),
+                                            scoreText(
+                                                'homeScore', 'awayScore'),
+                                          ],
                                         ),
-                                      ),
+                                      ],
                                     ),
-                                    side('homeName', 'homeLogo', 'homeScore',
-                                        'awayScore'),
-                                  ],
+                                  ),
                                 ),
-                                if (s(_d['meta']).isNotEmpty ||
-                                    s(_d['raterText']).isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Divider(
-                                    height: 1,
-                                    color: dark
-                                        ? const Color(0xFF333338)
-                                        : const Color(0xFFF0E2E3),
-                                  ),
-                                  const SizedBox(height: 7),
-                                  Text(
-                                    [
-                                      s(_d['meta']),
-                                      s(_d['raterText']),
-                                    ].where((e) => e.isNotEmpty).join('  ·  '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 11.5,
-                                        color: Color(0xFF868D96)),
-                                  ),
-                                ],
+                                side('homeName', 'homeLogo', _homeRank, '主'),
                               ],
                             ),
                           );
@@ -4269,7 +5332,7 @@ class _MatchPageState extends State<MatchPage> {
                       officialTabs(
                         labels: tabs,
                         selected: _tab,
-                        expand: true,
+                        selectedBlack: true,
                         onTap: (n) => setState(() => _tab = n),
                       ),
                       Expanded(
@@ -4289,7 +5352,36 @@ class _MatchPageState extends State<MatchPage> {
                               ),
                               padding: const EdgeInsets.only(bottom: 112),
                               children: [
-                                if (_tab == 0) ...[
+                                if (esport && _tab == 0) ...[
+                                  _scoreList(),
+                                ] else if (esport) ...[
+                                  sectionTitle('相关讨论'),
+                                  if (_discuss.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.all(24),
+                                      child: Center(child: Text('暂无讨论')),
+                                    )
+                                  else
+                                    ..._discuss.map((post) => PostCard(post)),
+                                ] else if (_tab == 0) ...[
+                                  if (s(_d['meta']).isNotEmpty ||
+                                      s(_d['raterText']).isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 12, 16, 0),
+                                      child: Text(
+                                        [
+                                          s(_d['meta']),
+                                          s(_d['raterText']),
+                                        ]
+                                            .where((e) => e.isNotEmpty)
+                                            .join('  ·  '),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF8A9099),
+                                        ),
+                                      ),
+                                    ),
                                   if (quarter.isNotEmpty) ...[
                                     sectionTitle('单节比分'),
                                     dataTable(
@@ -4375,7 +5467,6 @@ class _MatchPageState extends State<MatchPage> {
                                       child: Center(child: Text('暂无战报')),
                                     ),
                                 ] else if (_tab == 1) ...[
-                                  sectionTitle('虎扑评分'),
                                   _scoreList(),
                                 ] else if (_tab == 2) ...[
                                   if (_maps(_d['teamStats']).isNotEmpty) ...[
@@ -4505,11 +5596,11 @@ class _MatchPageState extends State<MatchPage> {
                                     ),
                                   ],
                                   _boxTable(
-                                    '${s(_d['awayName'])} 数据',
+                                    '${s(_d['awayName'])}技术统计',
                                     _maps(_d['awayBox']),
                                   ),
                                   _boxTable(
-                                    '${s(_d['homeName'])} 数据',
+                                    '${s(_d['homeName'])}技术统计',
                                     _maps(_d['homeBox']),
                                   ),
                                   for (final lu in l(_d['lineups'])) ...[
@@ -4560,7 +5651,7 @@ class _MatchPageState extends State<MatchPage> {
                                       padding: EdgeInsets.all(24),
                                       child: Center(child: Text('暂无统计数据')),
                                     ),
-                                ] else ...[
+                                ] else if (_tab == 3) ...[
                                   sectionTitle('相关讨论'),
                                   if (_discuss.isEmpty)
                                     const Padding(
@@ -4569,6 +5660,41 @@ class _MatchPageState extends State<MatchPage> {
                                     )
                                   else
                                     ..._discuss.map((post) => PostCard(post)),
+                                ] else ...[
+                                  // 直播：有文字直播事件就展示真实事件，无数据如实空状态
+                                  if (_maps(_d['events']).isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.all(32),
+                                      child: Center(
+                                        child: Text(
+                                          '暂无直播数据',
+                                          style: TextStyle(
+                                              color: Color(0xFF8A9099)),
+                                        ),
+                                      ),
+                                    )
+                                  else ...[
+                                    sectionTitle(match.live ? '文字直播' : '比赛事件'),
+                                    ..._maps(_d['events'])
+                                        .reversed
+                                        .take(200)
+                                        .map(
+                                          (e) => Card(
+                                            child: ListTile(
+                                              dense: true,
+                                              leading: officialBadge(
+                                                  e['quarter'] ?? ''),
+                                              title: Text(e['event'] ?? ''),
+                                              trailing: Text(
+                                                e['score'] ?? '',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                  ],
                                 ],
                               ],
                             ),
@@ -4919,118 +6045,141 @@ class _ScoreItemPageState extends State<ScoreItemPage> {
                       )
                     else
                       ..._comments.map(
+                        // 头像与昵称顶部对齐：旧版 ListTile leading 在高卡片
+                        // 里垂直居中，头像跑到左下角。改 Row(start)。
                         (c) => Card(
-                          child: ListTile(
-                            leading: GestureDetector(
-                              onTap: (c['uid'] ?? '').isEmpty
-                                  ? null
-                                  : () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => UserPage(
-                                            c['uid']!,
-                                            name: c['user'] ?? '',
-                                            avatar: c['avatar'] ?? '',
-                                          ),
-                                        ),
-                                      ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(18),
-                                child: netImg(c['avatar'] ?? '', w: 40, h: 40),
-                              ),
-                            ),
-                            title: Row(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                            child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    c['user'] ?? '',
-                                    softWrap: true,
-                                    style: const TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                                if (i(c['score']) > 0) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '${c['score']}分',
-                                    style: const TextStyle(
-                                      color: Color(kRed),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(c['content'] ?? ''),
-                                if ((c['images'] ?? '').isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 6),
-                                    child: Wrap(
-                                      spacing: 6,
-                                      children: [
-                                        for (final u in (c['images'] ?? '')
-                                            .split('|')
-                                            .where((x) => x.isNotEmpty))
-                                          GestureDetector(
-                                            onTap: () => Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (_) => ImagePage(u),
+                                GestureDetector(
+                                  onTap: (c['uid'] ?? '').isEmpty
+                                      ? null
+                                      : () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => UserPage(
+                                                c['uid']!,
+                                                name: c['user'] ?? '',
+                                                avatar: c['avatar'] ?? '',
                                               ),
                                             ),
-                                            child: ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                              child: netImg(u, w: 90, h: 90),
+                                          ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(18),
+                                    child: netImg(c['avatar'] ?? '',
+                                        w: 40, h: 40),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              c['user'] ?? '',
+                                              softWrap: true,
+                                              style: const TextStyle(
+                                                  fontSize: 14.5,
+                                                  fontWeight:
+                                                      FontWeight.w600),
                                             ),
                                           ),
-                                      ],
-                                    ),
+                                          if (i(c['score']) > 0) ...[
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              '${c['score']}分',
+                                              style: const TextStyle(
+                                                color: Color(kRed),
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(c['content'] ?? ''),
+                                      if ((c['images'] ?? '').isNotEmpty)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 6),
+                                          child: Wrap(
+                                            spacing: 6,
+                                            children: [
+                                              for (final u
+                                                  in (c['images'] ?? '')
+                                                      .split('|')
+                                                      .where(
+                                                          (x) => x.isNotEmpty))
+                                                GestureDetector(
+                                                  onTap: () => Navigator.push(
+                                                    context,
+                                                    MaterialPageRoute(
+                                                      builder: (_) =>
+                                                          ImagePage(u),
+                                                    ),
+                                                  ),
+                                                  child: ClipRRect(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            8),
+                                                    child: netImg(u,
+                                                        w: 90, h: 90),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      Row(
+                                        children: [
+                                          Text(
+                                            c['date'] ?? '',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF868D96),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          TextButton.icon(
+                                            icon: Icon(
+                                              c['hasLight'] == '1'
+                                                  ? Icons.thumb_up
+                                                  : Icons.thumb_up_outlined,
+                                              size: 16,
+                                              color: const Color(kRed),
+                                            ),
+                                            label: Text(c['lights'] ?? '0'),
+                                            onPressed: () async {
+                                              final on = c['hasLight'] != '1';
+                                              final err = await HupuApi
+                                                  .lightScoreComment(
+                                                c['subjectId'] ?? '',
+                                                c['commentId'] ?? '',
+                                                on,
+                                              );
+                                              if (err != null) {
+                                                _toast(err);
+                                              } else if (mounted) {
+                                                setState(() {
+                                                  c['hasLight'] =
+                                                      on ? '1' : '';
+                                                  c['lights'] =
+                                                      '${i(c['lights']) + (on ? 1 : -1)}';
+                                                });
+                                              }
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
-                                Row(
-                                  children: [
-                                    Text(
-                                      c['date'] ?? '',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xFF868D96),
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    TextButton.icon(
-                                      icon: Icon(
-                                        c['hasLight'] == '1'
-                                            ? Icons.thumb_up
-                                            : Icons.thumb_up_outlined,
-                                        size: 16,
-                                        color: const Color(kRed),
-                                      ),
-                                      label: Text(c['lights'] ?? '0'),
-                                      onPressed: () async {
-                                        final on = c['hasLight'] != '1';
-                                        final err =
-                                            await HupuApi.lightScoreComment(
-                                          c['subjectId'] ?? '',
-                                          c['commentId'] ?? '',
-                                          on,
-                                        );
-                                        if (err != null) {
-                                          _toast(err);
-                                        } else if (mounted) {
-                                          setState(() {
-                                            c['hasLight'] = on ? '1' : '';
-                                            c['lights'] =
-                                                '${i(c['lights']) + (on ? 1 : -1)}';
-                                          });
-                                        }
-                                      },
-                                    ),
-                                  ],
                                 ),
                               ],
                             ),
@@ -7101,7 +8250,8 @@ class ImagePage extends StatelessWidget {
 
 // ---------- 搜索 ----------
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  final String initialQuery;
+  const SearchPage({super.key, this.initialQuery = ''});
   @override
   State<SearchPage> createState() => _SearchPageState();
 }
@@ -7124,6 +8274,10 @@ class _SearchPageState extends State<SearchPage> {
     HupuApi.hotSearches().then((h) {
       if (mounted) setState(() => _hot = h);
     }).catchError((_) {});
+    if (widget.initialQuery.isNotEmpty) {
+      _ctrl.text = widget.initialQuery;
+      _search(widget.initialQuery);
+    }
   }
 
   @override

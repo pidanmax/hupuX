@@ -1681,6 +1681,7 @@ class ExtraApi {
     return null;
   }
 
+
   static Future<Map<String, dynamic>> teamEntry(
     String league,
     String teamId,
