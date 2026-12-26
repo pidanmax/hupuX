@@ -10,9 +10,11 @@ Android · Windows · macOS · iOS（未签名）—— 一套 Flutter 代码，
 
 ![Android](https://img.shields.io/badge/Android-arm64-green)
 ![Windows](https://img.shields.io/badge/Windows-10%2F11-blue)
-![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-black)
+![macOS](https://img.shields.io/badge/macOS-Rosetta%20%2F%20arm64%E6%9C%AC%E5%9C%B0%E6%9E%84%E5%BB%BA-black)
 ![iOS](https://img.shields.io/badge/iOS-未签名-lightgrey)
 ![Version](https://img.shields.io/badge/version-1.0.65-red)
+
+**[⬇ 下载最新版 v1.0.65（Android / Windows / Mac / iOS）](https://github.com/pidanmax/HupuHub/releases/latest)**
 
 </div>
 
@@ -26,7 +28,7 @@ HupuHub 是虎扑的第三方客户端，用 Flutter 一套代码覆盖安卓、
 |---|---|---|
 | **Android** | 悬浮玻璃底栏 | 磨砂/液态玻璃可切换，长按拖动滑到哪切到哪；安装包仅约 17MB，固定签名覆盖升级不丢登录 |
 | **Windows** | 宽屏侧边栏 | 多列网格布局，窗口大小/位置记忆，Esc 返回、Ctrl+1–5 切板块 |
-| **macOS（Apple Silicon）** | 宽屏侧边栏 / 竖屏底栏 | arm64 单架构，窗口大小/位置记忆，⌘1–5 切板块；窗口变窄自动切竖屏 |
+| **macOS** | 宽屏侧边栏 / 竖屏底栏 | 窗口大小/位置记忆，⌘1–5 切板块，窗口变窄自动切竖屏；发行版 Mac 包为 x86_64（Apple Silicon 经 Rosetta 运行），本地构建为原生 arm64 |
 | **iOS** | 未签名 IPA | 需用 AltStore / SideStore 等工具自签安装，功能与安卓一致 |
 
 桌面端（Windows / Mac）深度适配宽屏：内容居中限宽、帖子流与比赛卡多列网格、侧边栏导航；设置里可自选自动 / 强制横屏 / 强制竖屏，自动模式下窗口宽度低于 760 自动进入竖屏（悬浮底栏），拉宽即回横屏。
@@ -88,11 +90,11 @@ HupuHub 是虎扑的第三方客户端，用 Flutter 一套代码覆盖安卓、
 
 ## 下载安装
 
-前往 [Releases](https://github.com/pidanmax/HupuHub/releases) 下载最新发行版（当前 v1.0.59，源码已同步 v1.0.65）：
+前往 [Releases](https://github.com/pidanmax/HupuHub/releases/latest) 下载最新发行版 **v1.0.65**（四端齐发，与源码版本一致）：
 
 - **Android**：下载 `.apk` 直接安装（arm64，约 17MB）。固定签名，后续版本直接覆盖升级，登录与收藏不丢
 - **Windows**：下载 Windows 压缩包，解压后运行 `hupuhub.exe`；如提示缺少运行库，安装微软 [VC++ 2015–2022 x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)
-- **macOS（Apple Silicon）**：下载 Mac 压缩包，解压后拖入「应用程序」。ad-hoc 签名，首次打开如被拦截：右键 App → 打开
+- **macOS**：下载 Mac 压缩包，解压后拖入「应用程序」。发行版为 x86_64 包，Apple Silicon 经 Rosetta 运行；ad-hoc 签名，首次打开如被拦截：右键 App → 打开。想要原生 arm64 可按下方步骤本地构建
 - **iOS（未签名）**：下载未签名 `.ipa`，用 AltStore / SideStore / 爱思助手等工具自签安装；免费账号签名 7 天有效，需定期续签
 
 登录方式：网页登录自动抓取 Cookie，或粘贴 Cookie 登录；登录信息本地持久保存，升级不丢失。
@@ -102,7 +104,7 @@ HupuHub 是虎扑的第三方客户端，用 Flutter 一套代码覆盖安卓、
 需要 Flutter SDK（stable）：
 
 ```bash
-git clone -b macos-swift https://github.com/pidanmax/HupuHub.git
+git clone https://github.com/pidanmax/HupuHub.git
 cd HupuHub/flutter_app
 flutter build apk --release --target-platform android-arm64   # Android
 flutter build windows --release                               # Windows
@@ -110,7 +112,7 @@ flutter build macos --release                                 # macOS
 flutter build ios --release --no-codesign                     # iOS 未签名
 ```
 
-或直接使用 GitHub Actions 云构建产物（公开仓库免费构建，安卓与 Windows 同时出包）。
+默认分支 `main` 与开发分支 `macos-swift` 源码版本一致（均为 v1.0.65）；GitHub Actions 云构建 workflow 位于开发分支 `macos-swift`，发行版安装包即由云构建产出。
 
 ## 免责声明
 
