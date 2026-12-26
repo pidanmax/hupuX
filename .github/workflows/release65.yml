@@ -8,93 +8,12 @@ permissions:
   contents: write
   actions: read
 jobs:
-  mac:
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Scaffold macOS shell with titlebar theme handler
-        working-directory: flutter_app
-        run: |
-          cp -R lib /tmp/lib_bak
-          cp pubspec.yaml /tmp/pubspec_bak.yaml
-          cp analysis_options.yaml /tmp/analysis_bak.yaml 2>/dev/null || true
-          flutter create --platforms=macos --org com.hupuhub --project-name hupuhub .
-          rm -rf lib && cp -R /tmp/lib_bak lib
-          cp /tmp/pubspec_bak.yaml pubspec.yaml
-          cp /tmp/analysis_bak.yaml analysis_options.yaml 2>/dev/null || true
-          cat assets/icon-b64/icon.part*.b64 | tr -d '\n' | base64 -D > /tmp/icon.png
-          file /tmp/icon.png
-          cp /tmp/icon.png assets/icon.png
-          for sz in 16 32 64 128 256 512 1024; do sips -z $sz $sz /tmp/icon.png --out macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_$sz.png >/dev/null 2>&1 || true; done
-          python3 - <<'PY'
-          import pathlib
-          p = pathlib.Path('macos/Runner/MainFlutterWindow.swift')
-          s = p.read_text()
-          handler = '''
-              self.setContentSize(NSSize(width: 1280, height: 800))
-              self.minSize = NSSize(width: 900, height: 600)
-              self.title = "HupuHub"
-              self.center()
-              let themeChannel = FlutterMethodChannel(name: "hupuhub/native", binaryMessenger: flutterViewController.engine.binaryMessenger)
-              themeChannel.setMethodCallHandler { [weak self] call, result in
-                if call.method == "setWindowDark" {
-                  let dark = (call.arguments as? Bool) ?? false
-                  self?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-                  result(nil)
-                } else {
-                  result(FlutterMethodNotImplemented)
-                }
-              }
-          '''
-          assert 'super.awakeFromNib()' in s
-          s = s.replace('super.awakeFromNib()', handler + '    super.awakeFromNib()', 1)
-          p.write_text(s)
-          for name in ('DebugProfile.entitlements', 'Release.entitlements'):
-            q = pathlib.Path('macos/Runner') / name
-            if q.exists():
-              t = q.read_text()
-              t = t.replace('<key>com.apple.security.app-sandbox</key>\n\t<true/>', '<key>com.apple.security.app-sandbox</key>\n\t<false/>')
-              if 'network.client' not in t:
-                t = t.replace('</dict>', '<key>com.apple.security.network.client</key><true/></dict>')
-              q.write_text(t)
-          PY
-          sed -i '' 's/PRODUCT_NAME = hupuhub;/PRODUCT_NAME = HupuHub;/g' macos/Runner.xcodeproj/project.pbxproj || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName HupuHub" macos/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string HupuHub" macos/Runner/Info.plist
-      - name: Build Mac
-        working-directory: flutter_app
-        run: |
-          flutter pub get
-          flutter build macos --release
-          ls build/macos/Build/Products/Release/
-          APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "$GITHUB_WORKSPACE/HupuHub-Mac.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: HupuHub-Mac
-          path: HupuHub-Mac.zip
   release:
-    needs: [mac]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Wait for iOS run
-        run: |
-          for i in $(seq 1 40); do
-            S=$(gh api repos/${{ github.repository }}/actions/runs/51961596423 --jq '.status + " " + (.conclusion // "")')
-            echo "$i $S"
-            case "$S" in
-              "completed success") exit 0;;
-              completed*) echo "iOS run not successful"; exit 1;;
-            esac
-            sleep 30
-          done
-          echo "iOS run timeout"; exit 1
       - uses: actions/download-artifact@v4
         with:
           name: HupuHub-Android
@@ -111,6 +30,8 @@ jobs:
         with:
           name: HupuHub-Mac
           path: m
+          run-id: 51962440154
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: HupuHub-iOS-Unsigned
@@ -123,7 +44,7 @@ jobs:
           find a w m i -type f -exec ls -lh {} \;
           mkdir -p out
           cp $(find a -name '*.apk' | head -1) out/HupuHub-Android-v1.0.65.apk
-          cp $(find w -name '*.zip' | head -1) out/HupuHub-Windows-v1.0.65.zip
+          (cd w && zip -r ../out/HupuHub-Windows-v1.0.65.zip .)
           cp $(find m -name '*.zip' | head -1) out/HupuHub-Mac-v1.0.65.zip
           cp $(find i -name '*.ipa' | head -1) out/HupuHub-iOS-v1.0.65.ipa
           ls -lh out
