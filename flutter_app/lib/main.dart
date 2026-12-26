@@ -626,6 +626,7 @@ class _OfficialTabsState extends State<_OfficialTabs> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _follow(prog));
         return Container(
           height: 42,
+          width: double.infinity,
           decoration: BoxDecoration(
             color: dark ? const Color(0xFF050505) : Colors.white,
             border: Border(
@@ -4088,6 +4089,7 @@ class _MatchPageState extends State<MatchPage> {
   Object? _error;
   int _tab = 0;
   int _scoreTeam = 0;
+  int _boSel = 0;
   String _awayRank = '';
   String _homeRank = '';
   Timer? _timer;
@@ -4463,6 +4465,307 @@ class _MatchPageState extends State<MatchPage> {
             );
           },
         );
+
+    // 电竞官方评分页：全场评分对比 + 局次切换 + 两队/趣评切换
+    final bos = l(board['bos'])
+        .map((e) => (
+              name: s(m(e)['name']),
+              items: _maps(m(e)['items']),
+            ))
+        .where((b) => b.items.isNotEmpty)
+        .toList();
+    if (widget.match.isEsports && bos.isNotEmpty && groups.length >= 2) {
+      final boSel = _boSel.clamp(0, bos.length - 1);
+      final boItems = bos[boSel].items;
+      bool isPlayer(Map<String, String> it) =>
+          (it['type'] ?? '').isEmpty || it['type'] == 'player';
+      // 全场聚合：同名同队跨局加权平均
+      List<Map<String, String>> aggregate(String teamId) {
+        final byName = <String, List<Map<String, String>>>{};
+        for (final b in bos) {
+          for (final it in b.items) {
+            if (it['teamId'] == teamId && isPlayer(it)) {
+              byName.putIfAbsent(it['name'] ?? '', () => []).add(it);
+            }
+          }
+        }
+        final out = <Map<String, String>>[];
+        byName.forEach((name, list) {
+          var weighted = 0.0, count = 0;
+          for (final it in list) {
+            final c = i(it['scoreCount']);
+            weighted += (double.tryParse(it['score'] ?? '') ?? 0) * c;
+            count += c;
+          }
+          out.add({
+            ...list.first,
+            'score': count == 0 ? '' : (weighted / count).toStringAsFixed(1),
+            'scoreCount': '$count',
+          });
+        });
+        out.sort((a, b) =>
+            (double.tryParse(b['score'] ?? '') ?? 0)
+                .compareTo(double.tryParse(a['score'] ?? '') ?? 0));
+        return out;
+      }
+
+      final leftAll = aggregate(groups[0]['teamId'] ?? '');
+      final rightAll = aggregate(groups[1]['teamId'] ?? '');
+      final rows = leftAll.length > rightAll.length
+          ? leftAll.length
+          : rightAll.length;
+      Widget compareCell(Map<String, String>? it, bool left) {
+        if (it == null) return const Expanded(child: SizedBox());
+        final score = double.tryParse(it['score'] ?? '') ?? 0;
+        final color = score >= 8
+            ? const Color(0xFF28A4ED)
+            : (score >= 6
+                ? const Color(0xFFF5A623)
+                : const Color(0xFFE5484D));
+        final name = Expanded(
+          child: Text(
+            it['name'] ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: left ? TextAlign.right : TextAlign.left,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        );
+        final badge = Container(
+          width: 44,
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            it['score'] ?? '',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w800, color: color),
+          ),
+        );
+        return Expanded(
+          child: InkWell(
+            onTap: () => _openScoreItem(it),
+            child: Row(
+              children: left
+                  ? [name, const SizedBox(width: 8), badge]
+                  : [badge, const SizedBox(width: 8), name],
+            ),
+          ),
+        );
+      }
+
+      final switchLabels = [
+        groups[0]['name'] ?? '',
+        groups[1]['name'] ?? '',
+        '趣评',
+      ];
+      final sel = _scoreTeam.clamp(0, switchLabels.length - 1);
+      final shown = sel == 2
+          ? boItems.where((it) => !isPlayer(it)).toList()
+          : boItems
+              .where((it) =>
+                  it['teamId'] == groups[sel]['teamId'] && isPlayer(it))
+              .toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          sectionTitle('全场评分对比'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Flexible(
+                              child: Text(groups[0]['name'] ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                            const SizedBox(width: 6),
+                            netImg(groups[0]['logo'] ?? '',
+                                w: 26, h: 26, fit: BoxFit.contain),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(
+                        width: 44,
+                        child: Text('VS',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 12, color: Color(0xFF8A9099))),
+                      ),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            netImg(groups[1]['logo'] ?? '',
+                                w: 26, h: 26, fit: BoxFit.contain),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(groups[1]['name'] ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  for (var r = 0; r < rows; r++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: [
+                          compareCell(
+                              r < leftAll.length ? leftAll[r] : null, true),
+                          const SizedBox(
+                            width: 44,
+                            child: Icon(Icons.sports_esports,
+                                size: 17, color: Color(0xFFB7BCC4)),
+                          ),
+                          compareCell(
+                              r < rightAll.length ? rightAll[r] : null, false),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // 局次切换（官方：第N局横排，选中红字下划线）
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 2),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var n = 0; n < bos.length; n++)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _boSel = n),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 22),
+                        padding: const EdgeInsets.only(bottom: 6),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              width: 2.5,
+                              color: n == boSel
+                                  ? const Color(kRed)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          bos[n].name,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: n == boSel
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: n == boSel
+                                ? const Color(kRed)
+                                : const Color(0xFF8A9099),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // 两队 / 趣评切换条
+          Builder(
+            builder: (context) {
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              return Container(
+                margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0xFF17171A)
+                      : const Color(0xFFF2F3F5),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Row(
+                  children: [
+                    for (var n = 0; n < switchLabels.length; n++)
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _scoreTeam = n),
+                          child: Container(
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: n == sel
+                                  ? (dark
+                                      ? const Color(0xFF26262B)
+                                      : Colors.white)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (n < 2) ...[
+                                  netImg(groups[n]['logo'] ?? '',
+                                      w: 24, h: 24, fit: BoxFit.contain),
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    switchLabels[n],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: n == sel
+                                          ? FontWeight.w700
+                                          : FontWeight.w400,
+                                      color: n == sel
+                                          ? (dark
+                                              ? Colors.white
+                                              : const Color(0xFF111318))
+                                          : const Color(0xFF8A9099),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+          if (shown.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('暂无评分数据')),
+            )
+          else
+            tiles(shown),
+        ],
+      );
+    }
+
     if (groups.length < 2) return tiles(items);
     final sel = _scoreTeam.clamp(0, groups.length - 1);
     final teamItems =
@@ -4826,7 +5129,11 @@ class _MatchPageState extends State<MatchPage> {
   Widget build(BuildContext context) {
     final match = widget.match;
     final quarter = m(_d['quarter']);
-    final tabs = ['战报', '虎扑评分', '统计', '实时胜率', '讨论', '直播'];
+    final esport = match.isEsports;
+    // 篮球去掉无数据的实时胜率；电竞只保留虎扑评分和讨论
+    final tabs = esport
+        ? ['虎扑评分', '讨论']
+        : ['战报', '虎扑评分', '统计', '讨论', '直播'];
     return SwipeBack(
       child: Scaffold(
         appBar: topBar(
@@ -5030,7 +5337,18 @@ class _MatchPageState extends State<MatchPage> {
                               ),
                               padding: const EdgeInsets.only(bottom: 112),
                               children: [
-                                if (_tab == 0) ...[
+                                if (esport && _tab == 0) ...[
+                                  _scoreList(),
+                                ] else if (esport) ...[
+                                  sectionTitle('相关讨论'),
+                                  if (_discuss.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.all(24),
+                                      child: Center(child: Text('暂无讨论')),
+                                    )
+                                  else
+                                    ..._discuss.map((post) => PostCard(post)),
+                                ] else if (_tab == 0) ...[
                                   if (s(_d['meta']).isNotEmpty ||
                                       s(_d['raterText']).isNotEmpty)
                                     Padding(
@@ -5319,18 +5637,6 @@ class _MatchPageState extends State<MatchPage> {
                                       child: Center(child: Text('暂无统计数据')),
                                     ),
                                 ] else if (_tab == 3) ...[
-                                  // 实时胜率：公开接口未提供胜率数据，如实空状态不做假曲线
-                                  const Padding(
-                                    padding: EdgeInsets.all(32),
-                                    child: Center(
-                                      child: Text(
-                                        '暂无实时胜率数据',
-                                        style: TextStyle(
-                                            color: Color(0xFF8A9099)),
-                                      ),
-                                    ),
-                                  ),
-                                ] else if (_tab == 4) ...[
                                   sectionTitle('相关讨论'),
                                   if (_discuss.isEmpty)
                                     const Padding(

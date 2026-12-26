@@ -109,6 +109,12 @@ class MatchItem {
       competition.toUpperCase().contains('NBA') ||
       competition.toUpperCase().contains('CBA') ||
       competition.toUpperCase().contains('WNBA');
+  bool get isEsports =>
+      businessType == 'esports' ||
+      subBusinessType == 'lol' ||
+      subBusinessType == 'kog' ||
+      scoreBizType.startsWith('lol_') ||
+      scoreBizType.startsWith('kog_');
   bool get isFootball =>
       businessType == 'football' ||
       subBusinessType == 'football' ||
@@ -143,7 +149,7 @@ class Zone {
 /// 证书：杀毒软件 SSL 扫描/代理 MITM 会让握手失败，仅对虎扑及
 /// 相关域名放行坏证书。UA：HttpClient 默认 Dart UA 易被 WAF 拦，
 /// 统一设移动 UA（各接口再按需覆盖）。
-const kAppVersion = '1.0.59';
+const kAppVersion = '1.0.60';
 
 String? _winProxy;
 bool _winProxyLoaded = false;
@@ -948,11 +954,26 @@ class HupuApi {
       }
       if (merged.isNotEmpty) {
         merged.sort((a, b) => i(b['scoreCount']).compareTo(i(a['scoreCount'])));
+        // 电竞官方评分页：保留逐局结构（局次切换/全场对比/趣评）
+        final bos = <Map<String, dynamic>>[];
+        for (final (bt, bn, boName) in boNodes) {
+          final boItems = merged
+              .where((it) => (it['stats'] ?? '').startsWith(boName))
+              .toList();
+          if (boItems.isNotEmpty) {
+            bos.add({'name': boName, 'items': boItems});
+          }
+        }
+        var groups = await _scoreGroups(mt, mn);
+        if (groups.isEmpty && boNodes.isNotEmpty) {
+          groups = await _scoreGroups(boNodes.first.$1, boNodes.first.$2);
+        }
         return {
           'title': s(self['name']),
           'raterText': raters > 0 ? '$raters人参与评分' : '',
           'items': merged,
-          'groups': await _scoreGroups(mt, mn),
+          'groups': groups,
+          'bos': bos,
         };
       }
     }
@@ -993,7 +1014,7 @@ class HupuApi {
         'scoreCount': '$count',
         'commentCount': s(node['commentCount']),
         // 官方数据行用 desc 全量（分/板/助/断/帽/失误/犯规），无 desc 时拼装
-        'stats': desc.contains('分') ? desc : _buildStats(info),
+        'stats': (desc.contains('分') || desc.contains('K/D/A')) ? desc : _buildStats(info),
         'label': label,
         'labelTextDay': labelTextDay,
         'labelTextNight': labelTextNight,
@@ -1007,6 +1028,8 @@ class HupuApi {
         'itemId': _firstOf(info, 'itemId'),
         'teamId': _firstOf(info, 'teamId'),
         'desc': desc,
+        'type': _firstOf(info, 'type'),
+        'bo': _firstOf(info, 'lol_bo'),
       });
     }
     items.sort((a, b) => i(b['scoreCount']).compareTo(i(a['scoreCount'])));
