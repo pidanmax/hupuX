@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   pkg:
-    runs-on: ubuntu-latest
+    runs-on: macos-13
     steps:
       - name: Download, rename and upload four assets
         env:
